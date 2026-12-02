@@ -4,7 +4,7 @@ SugarPlush is a plushie storefront with Amazon-style navigation, built with plai
 
 ## Running it
 
-Open `index.html` in a browser, or https://msidra.github.io/SugarPlush/
+Open `index.html` in a browser, or serve the folder with any static server (for example `npx serve .`) or GitHub Pages.
 
 ## Pages
 
