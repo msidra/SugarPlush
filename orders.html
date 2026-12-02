@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Orders – SugarPlush.ca</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+
+<main id="main" class="container page" style="max-width:1000px">
+    <nav class="breadcrumbs"><a href="account.html">Your Account</a> › <span>Your Orders</span></nav>
+    <div class="orders-top">
+        <h1>Your Orders</h1>
+        <form class="orders-search" id="search" role="search">
+            <input id="q" type="search" placeholder="Search by order # or plushie name" aria-label="Search all orders">
+            <button class="btn btn-buy" type="submit">Search Orders</button>
+        </form>
+    </div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="list"></div>
+</main>
+
+<div id="site-footer"></div>
+<script src="app.js"></script>
+<script>
+(function () {
+    const { $, $$, esc, money, getOrders, timeline, statusText, fmtShort, getProduct } = SP;
+    const orders = getOrders().map((o) => ({ o, t: timeline(o) }));
+    const TABS = [
+        { id: "all", label: "Orders", f: () => true },
+        { id: "ofd", label: "Out for delivery", f: (x) => x.t.status === "ofd" },
+        { id: "open", label: "Not yet delivered", f: (x) => x.t.status !== "delivered" },
+        { id: "delivered", label: "Delivered", f: (x) => x.t.status === "delivered" }
+    ];
+    let tab = SP.param("tab") || "all", q = SP.param("q") || "";
+    $("#q").value = q;
+
+    function render() {
+        $("#tabs").innerHTML = TABS.map((t) => `<button role="tab" aria-selected="${t.id === tab}" class="${t.id === tab ? "active" : ""}" data-tab="${t.id}">${t.label}<span class="cnt">${orders.filter(t.f).length}</span></button>`).join("");
+        $$("#tabs button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
+
+        const needle = q.trim().toLowerCase();
+        const shown = orders.filter(TABS.find((t) => t.id === tab).f).filter((x) => !needle || x.o.id.includes(needle) || x.o.items.some((i) => (i.title || i.name).toLowerCase().includes(needle)));
+        $("#list").innerHTML = shown.length ? `<p class="muted" style="margin-top:0"><b>${shown.length} order${shown.length === 1 ? "" : "s"}</b>${needle ? ` matching "${esc(q)}"` : ""}</p>` + shown.map(({ o, t }) => {
+            const s = statusText(o, t);
+            return `<article class="card order-card">
+                <div class="order-card-head">
+                    <div>ORDER PLACED<b>${fmtShort(o.createdAt)}</b></div>
+                    <div>TOTAL<b>${money(o.total)}</b></div>
+                    <div>SHIP TO<b>${esc(o.address.name)}</b></div>
+                    <div class="oid">ORDER # ${esc(o.id)}<b><a href="delivery.html?id=${encodeURIComponent(o.id)}#details">View order details</a></b></div>
+                </div>
+                <div class="order-card-body">
+                    <div>
+                        <div class="order-status-line ${s.cls}">${s.cls === "ofd" ? '<span class="ofd-dot"></span>' : ""}${esc(s.head)}</div>
+                        <div class="muted">${esc(s.sub)}</div>
+                        <div class="order-items-mini">${o.items.map((i) => `<div class="oim"><a href="product.html?id=${i.id}"><img src="${i.image}" alt=""></a>
+                            <div><a href="product.html?id=${i.id}" style="color:inherit;font-weight:500">${esc(i.title || i.name)}</a><div class="muted" style="font-size:13px">Qty ${i.qty} · ${money(i.price)}</div>
+                            ${getProduct(i.id) ? `<button class="btn btn-secondary btn-sm" style="margin-top:6px" data-add="${i.id}">🔁 Buy it again</button>` : ""}</div></div>`).join("")}</div>
+                    </div>
+                    <div class="order-actions">
+                        <a class="btn ${t.status === "ofd" ? "btn-primary" : "btn-secondary"} btn-block" href="delivery.html?id=${encodeURIComponent(o.id)}">Track package</a>
+                        <a class="btn btn-secondary btn-block" href="delivery.html?id=${encodeURIComponent(o.id)}#details">View order details</a>
+                        ${t.status === "delivered" ? `<button class="btn btn-secondary btn-block" data-return>Return or replace items</button><a class="btn btn-secondary btn-block" href="product.html?id=${o.items[0].id}#reviews">Write a product review</a>` : `<button class="btn btn-secondary btn-block" data-help>Problem with order</button>`}
+                    </div>
+                </div></article>`;
+        }).join("") : `<div class="empty-state card"><div class="es-ico">📭</div><h2>No orders here yet</h2><p class="muted">${needle ? "No orders match your search." : "When you place an order it will show up here."}</p><a class="btn btn-primary" href="shopping.html">Start shopping</a></div>`;
+        $$("[data-return]").forEach((b) => b.onclick = () => SP.info("Return started. Drop off your plushie at any Canada Post location (demo)."));
+        $$("[data-help]").forEach((b) => b.onclick = () => SP.info("Our support team will contact you shortly (demo)."));
+    }
+
+    $("#search").onsubmit = (e) => { e.preventDefault(); q = $("#q").value; tab = "all"; render(); };
+    render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Package – SugarPlush.ca</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+
+<main id="main" class="container page">
+    <div id="track-root"></div>
+</main>
+
+<div id="site-footer"></div>
+<script src="app.js"></script>
+<script>
+(function () {
+    const { $, $$, esc, money, getOrder, getOrders, timeline, statusText, activityLog, fmtDate, fmtShort, fmtTime, relDay, WAREHOUSE, dayDiff, getProduct } = SP;
+    const root = $("#track-root");
+    const id = SP.param("id");
+    const order = id && getOrder(id);
+
+    // ---------- No order selected: lookup ----------
+    if (!order) {
+        const orders = getOrders();
+        root.innerHTML = `
+        <nav class="breadcrumbs"><a href="account.html">Your Account</a> › <a href="orders.html">Your Orders</a> › <span>Track a package</span></nav>
+        <div class="card card-pad track-lookup">
+            <div style="font-size:44px">📦</div>
+            <h1 style="font-size:24px">Track a package</h1>
+            ${id ? `<div class="alert alert-err">We couldn't find order <b>${esc(id)}</b>. Check the number and try again.</div>` : `<p class="muted">Enter your order number to see live delivery status.</p>`}
+            <form id="lookup"><input id="lookup-id" placeholder="e.g. 702-4418265-3390117" aria-label="Order number" value="${esc(id || "")}"><button class="btn btn-primary" type="submit">Track</button></form>
+        </div>
+        <h2 class="section-title" style="margin-top:30px">Your recent shipments</h2>
+        <div class="product-grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
+            ${orders.map((o) => { const s = statusText(o); return `<a class="card card-pad" href="delivery.html?id=${encodeURIComponent(o.id)}" style="color:inherit;text-decoration:none;display:flex;gap:14px;align-items:center">
+                <img src="${o.items[0].image}" alt="" style="width:72px;height:72px;border-radius:10px;object-fit:cover">
+                <div><div class="order-status-line ${s.cls}" style="font-size:15px">${s.cls === "ofd" ? '<span class="ofd-dot"></span>' : ""}${esc(s.head)}</div><div class="muted" style="font-size:13px">${esc(s.sub)}</div><div style="font-size:12px" class="muted">Order # ${esc(o.id)}</div></div></a>`; }).join("")}
+        </div>`;
+        $("#lookup").onsubmit = (e) => { e.preventDefault(); const v = $("#lookup-id").value.trim(); if (v) location.href = "delivery.html?id=" + encodeURIComponent(v); };
+        return;
+    }
+
+    document.title = "Track Package – Order " + order.id + " – SugarPlush.ca";
+    const placed = SP.param("placed") === "1";
+    const itemCount = order.items.reduce((s, i) => s + i.qty, 0);
+    const A = order.address;
+
+    // Route geometry for the live map (viewBox 600 x 300)
+    const ROUTE = [[60, 250], [60, 190], [190, 190], [190, 130], [330, 130], [330, 200], [450, 200], [450, 70], [540, 70]];
+    const segLen = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const totalLen = ROUTE.slice(1).reduce((s, p, i) => s + segLen(ROUTE[i], p), 0);
+    function pointsUpTo(frac) {
+        let remain = frac * totalLen; const pts = [ROUTE[0]];
+        for (let i = 1; i < ROUTE.length; i++) {
+            const L = segLen(ROUTE[i - 1], ROUTE[i]);
+            if (remain >= L) { pts.push(ROUTE[i]); remain -= L; }
+            else { const t = remain / L; pts.push([ROUTE[i - 1][0] + (ROUTE[i][0] - ROUTE[i - 1][0]) * t, ROUTE[i - 1][1] + (ROUTE[i][1] - ROUTE[i - 1][1]) * t]); break; }
+        }
+        return pts;
+    }
+    const toPct = (p) => `left:${(p[0] / 600) * 100}%;top:${(p[1] / 300) * 100}%`;
+    const ptsAttr = (pts) => pts.map((p) => p.join(",")).join(" ");
+
+    function render() {
+        const t = timeline(order);
+        const s = statusText(order, t);
+        const log = activityLog(order, t);
+        const isOfd = t.status === "ofd", isDel = t.status === "delivered";
+        const kicker = { ordered: "Order confirmed", shipped: "Shipped", ofd: "Out for delivery", delivered: "Delivered" }[t.status];
+        const msLeft = Math.max(0, t.end - new Date());
+        const hrs = Math.floor(msLeft / 3600000), mins = Math.floor((msLeft % 3600000) / 60000);
+        const truckPos = pointsUpTo(isDel ? 1 : isOfd ? t.progress : 0);
+        const tp = truckPos[truckPos.length - 1];
+        const fillPct = [0, 33.33, 66.66, 100][t.idx] * 0.75;
+
+        // group activity by day
+        let lastDay = "";
+        const logHtml = log.map((e, i) => {
+            const day = fmtDate(e.time, { weekday: "long", month: "long", day: "numeric" });
+            const head = day !== lastDay ? `<div class="a-day">${day}</div>` : ""; lastDay = day;
+            return `${head}<li class="${i === 0 ? "latest" : ""}"><div class="a-time">${fmtTime(e.time)}</div><div class="a-text">${esc(e.text)}</div><div class="a-loc">${esc(e.loc)}</div></li>`;
+        }).join("");
+
+        root.innerHTML = `
+        ${placed ? `<div class="alert alert-ok placed-banner no-print">✔ <div><b>Order placed, thank you!</b> A confirmation for order <b>${esc(order.id)}</b> has been sent to ${esc((SP.getUser() || {}).email || "your email")}. ${order.speed === "same" ? "Your plushies are already out for delivery." : ""}</div></div>` : ""}
+        <nav class="breadcrumbs no-print"><a href="account.html">Your Account</a> › <a href="orders.html">Your Orders</a> › <span>Track package</span></nav>
+
+        <section class="card track-hero">
+            <div>
+                <div class="status-kicker">${isOfd ? '<span class="ofd-dot"></span>' : ""}${kicker}</div>
+                <h1>${esc(s.head)}</h1>
+                <div class="eta-sub">${isDel ? esc(s.sub) : `Delivery window <b>${esc(order.windowLabel)}</b>${isOfd ? "" : ` · ${fmtDate(t.start, { weekday: "long", month: "long", day: "numeric" })}`}`}</div>
+                <div class="eta-sub" style="font-size:13px;margin-top:2px">Order # <span class="code">${esc(order.id)}</span> · Tracking ID <span class="code">${esc(order.tracking)}</span> <button class="copy-btn no-print" data-copy="${esc(order.tracking)}">Copy</button></div>
+                ${isOfd ? `<div class="countdown" aria-label="Time remaining in delivery window"><div><b>${t.stopsAway}</b><span>stops away</span></div><div><b>${hrs}</b><span>hrs</span></div><div><b>${String(mins).padStart(2, "0")}</b><span>mins</span></div></div>` : ""}
+            </div>
+            <div class="hero-actions no-print">
+                <a class="btn btn-primary" href="#details">View order details</a>
+                <button class="btn btn-secondary" id="share">Share tracking</button>
+                <button class="btn btn-secondary" id="print">Print receipt</button>
+            </div>
+            <div class="progress-track" style="grid-column:1/-1" role="list" aria-label="Shipment progress">
+                <div class="fill" style="width:${fillPct}%"></div>
+                ${t.steps.map((st, i) => `<div class="p-step ${i < t.idx || isDel ? "done" : i === t.idx ? "current" : "pending"}" role="listitem">
+                    <div class="dot">${i < t.idx || isDel ? "✓" : st.icon}</div>
+                    <div class="lbl">${st.label}</div>
+                    <div class="when">${st.done ? `${relDay(st.time).replace(/^./, (c) => c.toUpperCase())}, ${fmtTime(st.time)}` : i === 3 ? `Expected by ${fmtTime(t.end)}` : "Pending"}</div></div>`).join("")}
+            </div>
+        </section>
+
+        <div class="track-grid">
+          <div>
+            <section class="card card-pad no-print" aria-label="Live map">
+                <h2>${isOfd ? "Live delivery map" : isDel ? "Delivery complete" : "Delivery route"}</h2>
+                <div class="map">
+                    <div class="park" style="left:6%;top:8%;width:22%;height:28%"></div>
+                    <div class="park" style="left:62%;top:72%;width:20%;height:20%"></div>
+                    <div class="water" style="left:0;bottom:0;width:100%;height:6%"></div>
+                    <svg viewBox="0 0 600 300" preserveAspectRatio="none" aria-hidden="true">
+                        <polyline class="route-bg" vector-effect="non-scaling-stroke" points="${ptsAttr(ROUTE)}"/>
+                        <polyline class="route" vector-effect="non-scaling-stroke" points="${ptsAttr(ROUTE)}"/>
+                        <polyline class="route-done" vector-effect="non-scaling-stroke" points="${ptsAttr(truckPos)}"/>
+                    </svg>
+                    <div class="map-pin hub" style="${toPct(ROUTE[0])}"><div class="pin-ico"><span>🧸</span></div><div class="pin-lbl">SugarPlush Hub</div></div>
+                    <div class="map-pin home" style="${toPct(ROUTE[ROUTE.length - 1])}"><div class="pin-ico"><span>🏠</span></div><div class="pin-lbl">You</div></div>
+                    ${isOfd ? `<div class="map-truck" style="${toPct(tp)}"><div class="truck-bubble">🚚</div></div>
+                        <div class="map-updated"><span class="live-dot"></span> Live · updated ${fmtTime(new Date())}</div>
+                        <div class="map-legend">Truck <b>${esc(order.truck.code)}</b> · ${Math.max(1, Math.round(order.distanceKm * (1 - t.progress)))} km to you</div>` : ""}
+                    ${isDel ? `<div class="map-done">✔ Delivered ${relDay(t.delivered)} at ${fmtTime(t.delivered)}<br><span class="muted" style="font-size:13px;font-weight:400">Left at front door · ${esc(A.street)}</span></div>` : ""}
+                    ${!isOfd && !isDel ? `<div class="map-done pending">🗺️ Live tracking starts when your package is out for delivery<br><span class="muted" style="font-size:13px;font-weight:400">Expected ${relDay(t.start)}, ${esc(order.windowLabel)}</span></div>` : ""}
+                </div>
+                ${isOfd ? `<div class="stops-bar">
+                    <div><div class="stops-num">${t.stopsAway}</div><div class="muted" style="font-size:12px">stop${t.stopsAway === 1 ? "" : "s"} away</div></div>
+                    <div class="stops-dots" aria-hidden="true"><i class="cur"></i>${"<i></i>".repeat(Math.max(0, t.stopsAway - 1))}<i class="you"></i></div>
+                    <div class="muted" style="font-size:13px;margin-left:auto">Your driver is delivering nearby. We'll notify you when they're 1 stop away.</div>
+                </div>` : ""}
+            </section>
+
+            <section class="card card-pad">
+                <h2>Items in this shipment (${itemCount})</h2>
+                <div class="item-lines">${order.items.map((i) => `<div class="il">
+                    <a href="product.html?id=${i.id}"><img src="${i.image}" alt=""></a>
+                    <div><a class="il-name" href="product.html?id=${i.id}">${esc(i.title || i.name)}</a><div class="muted" style="font-size:13px">Qty: ${i.qty} · ${money(i.price)} each · Sold by SugarPlush</div>
+                        ${getProduct(i.id) ? `<button class="btn btn-secondary btn-sm no-print" style="margin-top:6px" data-add="${i.id}">🔁 Buy it again</button>` : ""}</div>
+                    <div class="il-price">${money(i.price * i.qty)}</div></div>`).join("")}</div>
+            </section>
+
+            <section class="card card-pad" aria-label="Shipment activity">
+                <h2>Shipment activity</h2>
+                <ul class="activity">${logHtml}</ul>
+            </section>
+
+            <section class="card card-pad" id="details">
+                <h2>Order details</h2>
+                <dl class="kv">
+                    <dt>Order placed</dt><dd>${fmtShort(order.createdAt)} at ${fmtTime(order.createdAt)}</dd>
+                    <dt>Order number</dt><dd><span class="code">${esc(order.id)}</span></dd>
+                    <dt>Delivery speed</dt><dd>${{ same: "Same-Day Delivery", next: "Next-Day Delivery", standard: "Standard Delivery" }[order.speed] || "Standard Delivery"}</dd>
+                    <dt>Payment method</dt><dd><span class="pay-chip"><span class="card-brand">${esc(order.payment.brand)}</span> ending in ${esc(order.payment.last4)}</span></dd>
+                </dl>
+                <h3 style="font-size:15px;margin-top:18px">Order summary</h3>
+                <table class="sum-lines" style="max-width:420px">
+                    <tr><td>Item(s) subtotal:</td><td>${money(order.subtotal)}</td></tr>
+                    <tr><td>Shipping &amp; handling:</td><td>${order.shipping ? money(order.shipping) : "FREE"}</td></tr>
+                    <tr><td>Total before tax:</td><td>${money(order.subtotal + order.shipping)}</td></tr>
+                    <tr><td>HST (13%):</td><td>${money(order.tax)}</td></tr>
+                    <tr class="total"><td>Grand total:</td><td>${money(order.total)}</td></tr>
+                </table>
+            </section>
+          </div>
+
+          <div>
+            <section class="card card-pad">
+                <h2>Delivery address</h2>
+                <div class="addr"><b>${esc(A.name)}</b><br>${esc(A.street)}<br>${esc(A.city)}, ${esc(A.state)} ${esc(A.zip)}<br>${esc(A.country || "Canada")}${A.phone ? `<br>📞 ${esc(A.phone)}` : ""}</div>
+                <dl class="kv">
+                    <dt>Window</dt><dd>${isOfd || dayDiff(t.start, new Date()) === 0 ? "Today" : fmtDate(t.start, { weekday: "short", month: "short", day: "numeric" })}, ${esc(order.windowLabel)}</dd>
+                    <dt>Instructions</dt><dd>${esc(order.instructions || "None")}</dd>
+                </dl>
+            </section>
+
+            <section class="card card-pad">
+                <h2>${isOfd ? "Your driver" : "Delivery partner"}</h2>
+                <div class="driver">
+                    <div class="d-av">${esc(order.truck.driver.split(" ").map((x) => x[0]).join(""))}</div>
+                    <div class="d-meta"><div class="d-name">${esc(order.truck.driver)}</div><div class="muted" style="font-size:13px">★ ${order.truck.rating} · SugarPlush Express</div></div>
+                </div>
+                <dl class="kv">
+                    <dt>Truck</dt><dd><span class="code">${esc(order.truck.code)}</span></dd>
+                    <dt>Vehicle</dt><dd>${esc(order.truck.vehicle)}</dd>
+                    <dt>Carrier</dt><dd>SugarPlush Express</dd>
+                    <dt>Ships from</dt><dd>${esc(WAREHOUSE.name)}<br><span class="muted" style="font-size:12px">${esc(WAREHOUSE.address)}</span></dd>
+                    <dt>Distance</dt><dd>${order.distanceKm} km</dd>
+                </dl>
+                ${isOfd ? `<div class="driver" style="margin-top:14px"><div class="d-actions" style="flex:1"><button class="btn btn-secondary btn-sm btn-block no-print" data-contact="call">📞 Call driver</button><button class="btn btn-secondary btn-sm btn-block no-print" data-contact="msg">💬 Message</button></div></div>` : ""}
+            </section>
+
+            <section class="card card-pad no-print">
+                <h2>Need help with this delivery?</h2>
+                <div class="help-list">
+                    ${isDel ? `<a href="#" data-help="missing">Package didn't arrive <span>›</span></a><a href="orders.html">Return or replace items <span>›</span></a>` : `<a href="#" data-help="instructions">Update delivery instructions <span>›</span></a><a href="#" data-help="reschedule">Change delivery window <span>›</span></a>`}
+                    <a href="#" data-help="receipt">Download invoice <span>›</span></a>
+                    <a href="account.html#help">Contact customer service <span>›</span></a>
+                    <a href="orders.html">View all orders <span>›</span></a>
+                </div>
+            </section>
+          </div>
+        </div>`;
+
+        $("#print").onclick = () => window.print();
+        $("#share").onclick = () => copy(location.origin + location.pathname + "?id=" + encodeURIComponent(order.id), "Tracking link copied");
+        $$("[data-copy]").forEach((b) => b.onclick = () => copy(b.dataset.copy, "Tracking ID copied"));
+        $$("[data-contact]").forEach((b) => b.onclick = () => SP.info(b.dataset.contact === "call" ? `Connecting you to ${order.truck.driver}… (demo)` : `Message sent to ${order.truck.driver} (demo)`));
+        $$("[data-help]").forEach((a) => a.onclick = (e) => {
+            e.preventDefault();
+            const h = a.dataset.help;
+            if (h === "receipt") return window.print();
+            SP.info({ missing: "We've opened a delivery investigation. Expect an update within 24 hours.", instructions: "Delivery instructions can be updated until your driver is 1 stop away.", reschedule: "Window changes are available for orders not yet out for delivery." }[h]);
+        });
+    }
+
+    function copy(text, msg) {
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => SP.info(msg), () => SP.info(text));
+    }
+
+    render();
+    if (placed) history.replaceState(null, "", "delivery.html?id=" + encodeURIComponent(order.id));
+    setInterval(render, 30000);
+})();
+</script>
+</body>
+</html>

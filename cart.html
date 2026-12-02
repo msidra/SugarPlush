@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart – SugarPlush.ca</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+
+<main id="main" class="container page">
+    <div class="cart-layout">
+        <div>
+            <section class="card card-pad cart-list" id="cart-list"></section>
+            <section class="card card-pad" id="saved-wrap" style="margin-top:20px"></section>
+        </div>
+        <aside class="card summary-box" id="summary"></aside>
+    </div>
+    <section class="row-section"><h2 class="section-title">Customers also bought</h2><div id="recs"></div></section>
+</main>
+
+<div id="site-footer"></div>
+<script src="app.js"></script>
+<script>
+(function () {
+    const { $, $$, esc, money, priceHtml, cartLines, setQty, cartSubtotal, cartCount, getSaved, getProduct, saveForLater, moveToCart, removeSaved, FREE_SHIP_MIN, scroller, wireScrollers, PRODUCTS, deliveryPromise } = SP;
+
+    function render() {
+        const lines = cartLines();
+        const sub = cartSubtotal(), count = cartCount();
+        const list = $("#cart-list");
+        if (!lines.length) {
+            list.innerHTML = `<div class="empty-state"><div class="es-ico">🛒</div><h1 style="font-size:24px">Your SugarPlush Cart is empty</h1><p class="muted">Your fluffy friends are waiting. Browse today's deals or check out our best sellers.</p><a class="btn btn-primary" href="shopping.html">Shop plushies</a> <a class="btn btn-secondary" href="shopping.html?deals=1">Today's Deals</a></div>`;
+        } else {
+            list.innerHTML = `<div class="cart-head"><h1>Shopping Cart</h1><span class="muted">Price</span></div>
+                ${lines.map((l) => `<div class="cart-row">
+                    <a href="product.html?id=${l.id}"><img src="${l.product.images[0]}" alt="${esc(l.product.title)}"></a>
+                    <div>
+                        <a class="cr-title" href="product.html?id=${l.id}">${esc(l.product.title)}</a>
+                        <div class="ok" style="font-size:13px">In Stock</div>
+                        <div class="muted" style="font-size:12px">${deliveryPromise()}</div>
+                        <div style="font-size:12px;margin-top:2px">🎁 Gift-ready ribbon box included</div>
+                        <div class="cr-actions">
+                            <div class="stepper" role="group" aria-label="Quantity">
+                                <button type="button" data-dec="${l.id}" aria-label="${l.qty === 1 ? "Delete" : "Decrease"}">${l.qty === 1 ? "🗑" : "−"}</button>
+                                <span aria-live="polite">${l.qty}</span>
+                                <button type="button" data-inc="${l.id}" aria-label="Increase" ${l.qty >= 10 ? "disabled" : ""}>+</button>
+                            </div>
+                            <span class="sep"></span><button class="link-btn" data-del="${l.id}">Delete</button>
+                            <span class="sep"></span><button class="link-btn" data-save="${l.id}">Save for later</button>
+                            <span class="sep"></span><a class="link-btn" href="shopping.html?cat=${l.product.category}">See more like this</a>
+                        </div>
+                    </div>
+                    <div class="cr-price">${money(l.product.price * l.qty)}${l.qty > 1 ? `<div class="muted" style="font-size:12px;font-weight:400">${money(l.product.price)} each</div>` : ""}</div>
+                </div>`).join("")}
+                <div class="cart-subtotal">Subtotal (${count} item${count === 1 ? "" : "s"}): <b>${money(sub)}</b></div>`;
+        }
+
+        const left = Math.max(0, FREE_SHIP_MIN - sub);
+        $("#summary").innerHTML = lines.length ? `
+            <div class="ship-progress">${left > 0 ? `Add <b>${money(left)}</b> of eligible items to qualify for <b>FREE delivery</b>.` : `<span class="ok">✔ <b>Your order qualifies for FREE delivery.</b></span>`}
+                <div class="bar"><i style="width:${Math.min(100, (sub / FREE_SHIP_MIN) * 100)}%"></i></div></div>
+            <div class="sum-total">Subtotal (${count} item${count === 1 ? "" : "s"}): <b>${money(sub)}</b></div>
+            <label style="font-size:13px;display:flex;gap:6px;margin-bottom:12px"><input type="checkbox" checked style="accent-color:#ff1493"> This order contains a gift</label>
+            <a class="btn btn-primary btn-block btn-lg" href="checkout.html">Proceed to checkout</a>
+            <div class="secure" style="justify-content:center;margin-top:10px">${SP.ICONS.lock} Secure checkout</div>`
+            : `<h3>Ready when you are</h3><p class="muted">Items you add will appear here with a delivery estimate.</p><a class="btn btn-secondary btn-block" href="shopping.html">Continue shopping</a>`;
+
+        const saved = getSaved();
+        $("#saved-wrap").style.display = saved.length ? "" : "none";
+        $("#saved-wrap").innerHTML = `<h2 class="section-title">Saved for later (${saved.length} item${saved.length === 1 ? "" : "s"})</h2>
+            <div class="product-grid">${saved.map(getProduct).map((p) => `<div class="p-card"><a class="p-img-wrap" href="product.html?id=${p.id}"><img src="${p.images[0]}" alt=""></a>
+                <div class="p-body"><a class="p-title" href="product.html?id=${p.id}">${esc(p.title)}</a>${priceHtml(p.price, "price-md")}
+                <div class="p-actions"><button class="btn btn-secondary btn-sm" data-move="${p.id}">Move to cart</button><button class="link-btn" data-unsave="${p.id}">Delete</button></div></div></div>`).join("")}</div>`;
+    }
+
+    document.addEventListener("click", (e) => {
+        const t = e.target.closest("button"); if (!t) return;
+        const qtyOf = (id) => (cartLines().find((l) => l.id === id) || {}).qty || 0;
+        if (t.dataset.inc) { setQty(t.dataset.inc, qtyOf(t.dataset.inc) + 1); render(); }
+        else if (t.dataset.dec) { setQty(t.dataset.dec, qtyOf(t.dataset.dec) - 1); render(); }
+        else if (t.dataset.del) { const p = getProduct(t.dataset.del); setQty(t.dataset.del, 0); render(); SP.info(`${p.name} was removed from Shopping Cart.`); }
+        else if (t.dataset.save) { saveForLater(t.dataset.save); render(); }
+        else if (t.dataset.move) { moveToCart(t.dataset.move); render(); }
+        else if (t.dataset.unsave) { removeSaved(t.dataset.unsave); render(); }
+        else if (t.dataset.add) { setTimeout(render, 0); }
+    });
+
+    render();
+    const inCart = cartLines().map((l) => l.id);
+    $("#recs").innerHTML = scroller(PRODUCTS.filter((p) => !inCart.includes(p.id)).concat(PRODUCTS.filter((p) => inCart.includes(p.id))));
+    wireScrollers(document);
+})();
+</script>
+</body>
+</html>

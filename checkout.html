@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Checkout – SugarPlush.ca</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="checkout-header">
+    <div class="container">
+        <a href="index.html" style="font-size:22px;font-weight:600">🧸 SugarPlush<span style="font-size:13px;color:#ffc1dd">.ca</span></a>
+        <h1>Checkout (<a href="cart.html" id="item-count">0 items</a>)</h1>
+        <span class="lock" id="lock"></span>
+    </div>
+</header>
+
+<main id="main" class="container page">
+    <div id="checkout-root"></div>
+</main>
+
+<footer style="text-align:center;font-size:12px;color:#7a6f73;padding:20px">
+    <a href="account.html#help">Help</a> · <a href="cart.html">Return to cart</a><br>© 2025 SugarPlush. All Rights Reserved. 🎀 · Demo checkout – no real payment is taken.
+</footer>
+
+<script src="app.js"></script>
+<script>
+(function () {
+    const { $, $$, esc, money, cartLines, cartCount, cartSubtotal, pricing, getUser, updateUser, WINDOWS, fmtDate, addDays, createOrder } = SP;
+    $("#lock").innerHTML = SP.ICONS.lock + " Secure checkout";
+    const root = $("#checkout-root");
+    const lines = cartLines();
+    $("#item-count").textContent = `${cartCount()} item${cartCount() === 1 ? "" : "s"}`;
+
+    if (!lines.length) {
+        root.innerHTML = `<div class="empty-state card"><div class="es-ico">🛒</div><h2>Your cart is empty</h2><p class="muted">Add a plushie to your cart to check out.</p><a class="btn btn-primary" href="shopping.html">Shop plushies</a></div>`;
+        return;
+    }
+
+    const u = getUser();
+    const now = new Date();
+    const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
+    const state = {
+        speed: "next",
+        windowId: "mid",
+        editAddr: !(u && u.address),
+        payMode: u && u.card ? "saved" : "new"
+    };
+    // Same-day is only offered while at least one window ends 90+ minutes from now.
+    const windowOpen = (w, speed) => speed !== "same" || (new Date(now).setHours(w.end, 0, 0, 0) - now) > 90 * 60000;
+    const sameDayAvailable = WINDOWS.some((w) => windowOpen(w, "same"));
+    const speeds = [
+        { id: "same", title: "Today", label: "Same-Day Delivery", date: now, price: () => "$7.99", disabled: !sameDayAvailable },
+        { id: "next", title: fmtDate(addDays(now, 1), { weekday: "long", month: "short", day: "numeric" }), label: "Next-Day Delivery", date: addDays(now, 1), price: (s) => s >= SP.FREE_SHIP_MIN ? "FREE" : "$5.99" },
+        { id: "standard", title: fmtDate(addDays(now, 4), { weekday: "long", month: "short", day: "numeric" }), label: "Standard Delivery", date: addDays(now, 4), price: () => "FREE" }
+    ];
+
+    const addrForm = (a) => `
+        <div class="form-grid" id="addr-form">
+            <div class="field full"><label for="a-name">Full name</label><input id="a-name" autocomplete="name" value="${esc(a.name || "")}"><span class="err"></span></div>
+            <div class="field full"><label for="a-street">Street address</label><input id="a-street" autocomplete="street-address" placeholder="123 Cupcake Street, Unit 4" value="${esc(a.street || "")}"><span class="err"></span></div>
+            <div class="field"><label for="a-city">City</label><input id="a-city" autocomplete="address-level2" value="${esc(a.city || "Toronto")}"><span class="err"></span></div>
+            <div class="field"><label for="a-state">Province</label><select id="a-state">${PROVINCES.map((p) => `<option ${p === (a.state || "ON") ? "selected" : ""}>${p}</option>`).join("")}</select></div>
+            <div class="field"><label for="a-zip">Postal code</label><input id="a-zip" autocomplete="postal-code" placeholder="M5B 2K3" value="${esc(a.zip || "")}"><span class="err"></span></div>
+            <div class="field"><label for="a-phone">Phone number</label><input id="a-phone" autocomplete="tel" placeholder="4165550123" value="${esc(a.phone || "")}"><span class="err"></span></div>
+            ${u ? "" : `<div class="field full"><label for="a-email">Email for order updates</label><input id="a-email" type="email" autocomplete="email"><span class="err"></span></div>`}
+        </div>`;
+
+    function render() {
+        // keep anything the shopper has typed when the page re-renders
+        const typed = {};
+        $$("input[id], textarea[id], select[id]", root).forEach((el) => { typed[el.id] = el.value; });
+        draw();
+        Object.keys(typed).forEach((id) => { const el = document.getElementById(id); if (el) el.value = typed[id]; });
+    }
+
+    function draw() {
+        const sub = cartSubtotal();
+        const pr = pricing(sub, state.speed);
+        const a = (u && u.address) || {};
+        const sp = speeds.find((s) => s.id === state.speed);
+        const win = WINDOWS.find((w) => w.id === state.windowId);
+
+        root.innerHTML = `
+        ${u ? "" : `<div class="alert alert-info">👋 <div>Have an account? <a href="signin.html?redirect=checkout.html">Sign in</a> to use your saved address and card. Or continue as a guest below.</div></div>`}
+        <div class="checkout-layout">
+          <div class="card card-pad">
+            <section class="step">
+              <div class="step-num">1</div>
+              <div>
+                <h2>Delivery address</h2>
+                ${state.editAddr ? addrForm(a) : `<div class="saved-addr"><b>${esc(a.name)}</b><br>${esc(a.street)}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.zip)}<br>Canada · 📞 ${esc(a.phone || "")}</div>
+                    <button class="link-btn" id="change-addr" style="margin-top:6px">Change address</button>`}
+              </div>
+            </section>
+
+            <section class="step">
+              <div class="step-num">2</div>
+              <div>
+                <h2>Payment method</h2>
+                ${u && u.card ? `<label class="option-card ${state.payMode === "saved" ? "selected" : ""}"><input type="radio" name="pay" value="saved" ${state.payMode === "saved" ? "checked" : ""}>
+                    <div><span class="pay-chip"><span class="card-brand">${esc(u.card.brand)}</span> <b>ending in ${esc(u.card.last4)}</b></span><div class="oc-sub">Expires ${esc(u.card.exp || "")} · ${esc(u.name)}</div></div></label>` : ""}
+                <label class="option-card ${state.payMode === "new" ? "selected" : ""}"><input type="radio" name="pay" value="new" ${state.payMode === "new" ? "checked" : ""}>
+                    <div style="flex:1"><b>${u && u.card ? "Use a different card" : "Credit or debit card"}</b><div class="oc-sub">Visa, Mastercard, Amex accepted</div>
+                    ${state.payMode === "new" ? `<div class="form-grid" style="margin-top:10px" id="card-form">
+                        <div class="field full"><label for="c-num">Card number</label><input id="c-num" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242"><span class="err"></span></div>
+                        <div class="field"><label for="c-exp">Expiry (MM/YY)</label><input id="c-exp" autocomplete="cc-exp" placeholder="MM/YY"><span class="err"></span></div>
+                        <div class="field"><label for="c-cvv">CVV</label><input id="c-cvv" inputmode="numeric" autocomplete="cc-csc" placeholder="123"><span class="err"></span></div>
+                    </div>` : ""}</div></label>
+              </div>
+            </section>
+
+            <section class="step">
+              <div class="step-num">3</div>
+              <div>
+                <h2>Choose your delivery option</h2>
+                ${speeds.map((s) => `<label class="option-card ${s.id === state.speed ? "selected" : ""} ${s.disabled ? "disabled" : ""}">
+                    <input type="radio" name="speed" value="${s.id}" ${s.id === state.speed ? "checked" : ""} ${s.disabled ? "disabled" : ""}>
+                    <div><div class="oc-title">${s.title}</div><div class="oc-sub">${s.price(sub)} – ${s.label}${s.disabled ? " (today's cut-off has passed)" : s.id === "same" ? " · Toronto only, live tracking" : ""}</div></div></label>`).join("")}
+                <div style="margin-top:12px;font-weight:600;font-size:13px">Delivery window</div>
+                <div class="windows">${WINDOWS.map((w) => `<button type="button" data-win="${w.id}" class="${w.id === state.windowId ? "selected" : ""}" ${windowOpen(w, state.speed) ? "" : "disabled"}>${w.label}</button>`).join("")}</div>
+                <div class="field" style="margin-top:14px"><label for="instr">Delivery instructions (optional)</label><textarea id="instr" rows="2" placeholder="e.g. Buzz 1204, leave with concierge"></textarea></div>
+              </div>
+            </section>
+
+            <section class="step">
+              <div class="step-num">4</div>
+              <div>
+                <h2>Review items</h2>
+                <div class="ok" style="font-weight:600">Arriving ${state.speed === "same" ? "today" : fmtDate(sp.date, { weekday: "long", month: "long", day: "numeric" })}, ${win.label}</div>
+                <div class="review-items">${cartLines().map((l) => `<div class="ri"><img src="${l.product.images[0]}" alt=""><div style="flex:1"><b>${esc(l.product.title)}</b><div class="muted" style="font-size:13px">Qty: ${l.qty} · Sold by SugarPlush</div></div><b>${money(l.product.price * l.qty)}</b></div>`).join("")}</div>
+                <div style="display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-lg place">Place your order</button><span class="muted" style="font-size:12px">Order total: <b style="color:#b12704">${money(pr.total)}</b>. By placing your order you agree to SugarPlush's demo conditions of use.</span></div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="card summary-box">
+            <button class="btn btn-primary btn-block btn-lg place">Place your order</button>
+            <p class="muted" style="font-size:11px;text-align:center;margin:8px 0 14px">Demo checkout: no real payment is taken.</p>
+            <h3 style="font-size:16px">Order Summary</h3>
+            <table class="sum-lines">
+              <tr><td>Items (${cartCount()}):</td><td>${money(pr.subtotal)}</td></tr>
+              <tr><td>Shipping &amp; handling:</td><td>${pr.shipping ? money(pr.shipping) : "FREE"}</td></tr>
+              <tr><td>Total before tax:</td><td>${money(pr.subtotal + pr.shipping)}</td></tr>
+              <tr><td>Estimated HST (13%):</td><td>${money(pr.tax)}</td></tr>
+              <tr class="total"><td>Order total:</td><td>${money(pr.total)}</td></tr>
+            </table>
+            <div class="secure" style="margin-top:14px">${SP.ICONS.lock} Your information is encrypted</div>
+          </aside>
+        </div>`;
+
+        const ch = $("#change-addr"); if (ch) ch.onclick = () => { state.editAddr = true; render(); };
+        $$("input[name=pay]").forEach((r) => r.onchange = () => { state.payMode = r.value; render(); });
+        $$("input[name=speed]").forEach((r) => r.onchange = () => {
+            state.speed = r.value;
+            if (!windowOpen(WINDOWS.find((w) => w.id === state.windowId), state.speed)) state.windowId = (WINDOWS.find((w) => windowOpen(w, state.speed)) || WINDOWS[2]).id;
+            render();
+        });
+        $$("[data-win]").forEach((b) => b.onclick = () => { state.windowId = b.dataset.win; render(); });
+        $$(".place").forEach((b) => b.onclick = place);
+        const num = $("#c-num"); if (num) num.addEventListener("input", () => { num.value = num.value.replace(/\D/g, "").slice(0, 16).replace(/(\d{4})(?=\d)/g, "$1 "); });
+        const exp = $("#c-exp"); if (exp) exp.addEventListener("input", () => { let v = exp.value.replace(/\D/g, "").slice(0, 4); if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2); exp.value = v; });
+    }
+
+    function setErr(id, msg) {
+        const el = document.getElementById(id); if (!el) return;
+        const f = el.closest(".field"); f.classList.toggle("invalid", !!msg); $(".err", f).textContent = msg || "";
+    }
+
+    function place() {
+        let ok = true;
+        const check = (id, cond, msg) => { const bad = !cond; setErr(id, bad ? msg : ""); if (bad) ok = false; };
+        let address = u && u.address;
+        if (state.editAddr) {
+            const v = (id) => ($("#" + id).value || "").trim();
+            check("a-name", v("a-name"), "Enter your full name.");
+            check("a-street", v("a-street"), "Enter a street address.");
+            check("a-city", v("a-city"), "Enter a city.");
+            check("a-zip", /^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/.test(v("a-zip")), "Enter a valid postal code, e.g. M5B 2K3.");
+            check("a-phone", /^\d{10}$/.test(v("a-phone").replace(/\D/g, "")), "Enter a 10-digit phone number.");
+            if (!u) check("a-email", /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v("a-email")), "Enter a valid email.");
+            address = { name: v("a-name"), street: v("a-street"), city: v("a-city"), state: $("#a-state").value, zip: v("a-zip").toUpperCase().replace(/^(...)(...)$/, "$1 $2"), country: "Canada", phone: v("a-phone").replace(/\D/g, "") };
+        }
+        let payment = u && u.card;
+        if (state.payMode === "new") {
+            const n = $("#c-num").value.replace(/\s/g, ""), e = $("#c-exp").value.trim(), c = $("#c-cvv").value.trim();
+            check("c-num", /^\d{16}$/.test(n), "Enter a valid 16-digit card number.");
+            check("c-exp", /^(0[1-9]|1[0-2])\/\d{2}$/.test(e), "Use MM/YY format.");
+            check("c-cvv", /^\d{3,4}$/.test(c), "Enter the 3-digit security code.");
+            payment = { brand: n[0] === "5" ? "MC" : n[0] === "3" ? "AMEX" : "VISA", last4: n.slice(-4), exp: e };
+        }
+        if (!ok) { const first = $(".field.invalid input"); if (first) first.focus(); SP.info("Please fix the highlighted fields."); return; }
+
+        $$(".place").forEach((b) => { b.disabled = true; b.textContent = "Placing order…"; });
+        if (u) updateUser({ address: address, card: { brand: payment.brand, last4: payment.last4, exp: payment.exp } });
+        setTimeout(() => {
+            const order = createOrder({ address, payment: { brand: payment.brand, last4: payment.last4 }, speed: state.speed, windowId: state.windowId, instructions: ($("#instr").value || "").trim() });
+            location.href = `delivery.html?id=${encodeURIComponent(order.id)}&placed=1`;
+        }, 700);
+    }
+
+    render();
+})();
+</script>
+</body>
+</html>

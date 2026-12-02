@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account – SugarPlush</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="main" class="auth-page">
+    <a class="auth-logo" href="index.html">🧸 SugarPlush<span style="font-size:14px;color:#ff69b4">.ca 🎀</span></a>
+    <div class="auth-card wide">
+        <h1>Join Us In Plushie Land! 🎀</h1>
+        <p class="muted" style="margin-top:-6px">Create an account to save your address and card for one-click checkout.</p>
+        <form id="form" novalidate>
+            <div class="form-grid">
+                <div class="field full"><label for="name">Your name</label><input id="name" autocomplete="name" placeholder="First and last name"><span class="err"></span></div>
+                <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email"><span class="err"></span></div>
+                <div class="field"><label for="phone">Mobile number</label><input id="phone" autocomplete="tel" placeholder="4165550123"><span class="err"></span></div>
+                <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="new-password" placeholder="At least 6 characters"><span class="err"></span></div>
+                <div class="field"><label for="pw2">Re-enter password</label><input id="pw2" type="password" autocomplete="new-password"><span class="err"></span></div>
+            </div>
+            <h3 style="font-size:16px;margin-top:18px">📍 Delivery address</h3>
+            <div class="form-grid">
+                <div class="field full"><label for="street">Street address</label><input id="street" autocomplete="street-address" placeholder="123 Cupcake Street"><span class="err"></span></div>
+                <div class="field"><label for="city">City</label><input id="city" autocomplete="address-level2" value="Toronto"><span class="err"></span></div>
+                <div class="field"><label for="state">Province</label><select id="state"></select></div>
+                <div class="field"><label for="zip">Postal code</label><input id="zip" autocomplete="postal-code" placeholder="M5B 2K3"><span class="err"></span></div>
+            </div>
+            <h3 style="font-size:16px;margin-top:18px">💳 Card (optional)</h3>
+            <div class="form-grid">
+                <div class="field full"><label for="card">Card number</label><input id="card" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242"><span class="err"></span></div>
+                <div class="field"><label for="exp">Expiry (MM/YY)</label><input id="exp" autocomplete="cc-exp" placeholder="MM/YY"><span class="err"></span></div>
+                <div class="field"><label for="cvv">CVV</label><input id="cvv" inputmode="numeric" placeholder="123"><span class="err"></span></div>
+            </div>
+            <button class="btn btn-primary btn-block btn-lg" style="margin-top:18px" type="submit">Create your SugarPlush account</button>
+        </form>
+        <p class="fine">Demo store: only the card's last four digits are kept, in your browser. Already have an account? <a href="signin.html" id="signin-link">Sign in ›</a></p>
+    </div>
+    <div class="auth-footer"><a href="index.html">Home</a><a href="account.html#help">Help</a><a href="shopping.html">Shop</a><br><br>© 2025 SugarPlush. All Rights Reserved. 🎀</div>
+</main>
+<script src="app.js"></script>
+<script>
+(function () {
+    const { $, $$ } = SP;
+    const redirect = SP.param("redirect");
+    const safe = (r) => (r && /^[a-z]+\.html(\?.*)?$/i.test(r) ? r : "index.html");
+    if (redirect) $("#signin-link").href = "signin.html?redirect=" + encodeURIComponent(redirect);
+    $("#state").innerHTML = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"].map((p) => `<option ${p === "ON" ? "selected" : ""}>${p}</option>`).join("");
+    const card = $("#card"); card.addEventListener("input", () => { card.value = card.value.replace(/\D/g, "").slice(0, 16).replace(/(\d{4})(?=\d)/g, "$1 "); });
+    const exp = $("#exp"); exp.addEventListener("input", () => { let v = exp.value.replace(/\D/g, "").slice(0, 4); if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2); exp.value = v; });
+
+    $("#form").onsubmit = (e) => {
+        e.preventDefault();
+        const v = (id) => $("#" + id).value.trim();
+        let ok = true;
+        const check = (id, cond, msg) => { const f = $("#" + id).closest(".field"); f.classList.toggle("invalid", !cond); f.querySelector(".err").textContent = cond ? "" : msg; if (!cond) ok = false; };
+        check("name", v("name"), "Enter your name.");
+        check("email", /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v("email")), "Enter a valid email.");
+        check("phone", /^\d{10}$/.test(v("phone").replace(/\D/g, "")), "Phone number must be exactly 10 digits.");
+        check("pw", v("pw").length >= 6, "Minimum 6 characters required.");
+        check("pw2", v("pw2") === v("pw") && v("pw2"), "Passwords must match.");
+        check("street", v("street"), "Enter a street address.");
+        check("city", v("city"), "Enter a city.");
+        check("zip", /^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/.test(v("zip")), "Invalid postal code, e.g. M5B 2K3.");
+        const num = v("card").replace(/\s/g, "");
+        const hasCard = num || v("exp") || v("cvv");
+        if (hasCard) {
+            check("card", /^\d{16}$/.test(num), "Invalid card number.");
+            check("exp", /^(0[1-9]|1[0-2])\/\d{2}$/.test(v("exp")), "Invalid format (MM/YY).");
+            check("cvv", /^\d{3}$/.test(v("cvv")), "Invalid CVV.");
+        }
+        if (!ok) { const f = $(".field.invalid input"); if (f) f.focus(); return; }
+        const phone = v("phone").replace(/\D/g, "");
+        SP.signIn(v("email"), {
+            name: v("name"), phone,
+            address: { name: v("name"), street: v("street"), city: v("city"), state: $("#state").value, zip: v("zip").toUpperCase().replace(/^(...) ?(...)$/, "$1 $2"), country: "Canada", phone },
+            card: hasCard ? { brand: num[0] === "5" ? "MC" : num[0] === "3" ? "AMEX" : "VISA", last4: num.slice(-4), exp: v("exp") } : undefined
+        });
+        location.href = safe(redirect);
+    };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SugarPlush.ca – Pick your purrfect plushie! 🧸💖</title>
+    <meta name="description" content="Shop ultra-soft plushies with free delivery over $35 and same-day delivery in Toronto.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+
+<main id="main">
+    <section class="hero" aria-roledescription="carousel" aria-label="Featured">
+        <div class="hero-slide active" style="background-image:url('logo_pic.jpeg')">
+            <div class="hero-content"><div class="hero-panel">
+                <h1>Welcome to SugarPlush 💕</h1>
+                <p>Find your fluffy friend today! 🧸🎀 Ultra-soft plushies, gift-wrapped and delivered.</p>
+                <div class="hero-actions"><a class="btn btn-primary btn-lg" href="shopping.html">Start Shopping 🛍️</a><a class="btn btn-secondary btn-lg" href="delivery.html">Track an order</a></div>
+            </div></div>
+        </div>
+        <div class="hero-slide split" style="background:linear-gradient(120deg,#ffdde1,#ee9ca7)">
+            <div class="hero-content">
+                <img class="hero-art" src="https://i.pinimg.com/736x/75/d0/e9/75d0e93f33e8e05bf571d4c46a055436.jpg" alt="Simba lion plushie">
+                <div>
+                    <h1>Today's Deals – up to 22% off</h1>
+                    <p>Simba, MooMoo, Sparkle and more crowd favourites at their lowest prices.</p>
+                    <div class="hero-actions"><a class="btn btn-primary btn-lg" href="shopping.html?deals=1">Shop deals</a></div>
+                </div>
+            </div>
+        </div>
+        <div class="hero-slide split" style="background:linear-gradient(120deg,#ffe6f2,#ffb6c1)">
+            <div class="hero-content">
+                <img class="hero-art" src="https://i.pinimg.com/736x/21/35/8d/21358d9c94f2a1046e42d3a363250971.jpg" alt="Pingu penguin plushie">
+                <div>
+                    <h1>Same-day delivery in Toronto 🚚</h1>
+                    <p>Order by 2 PM and watch your plushie travel to your door with live tracking.</p>
+                    <div class="hero-actions"><a class="btn btn-primary btn-lg" href="shopping.html">Shop now</a><a class="btn btn-secondary btn-lg" href="orders.html">Your orders</a></div>
+                </div>
+            </div>
+        </div>
+        <button class="hero-arrow prev" aria-label="Previous slide">‹</button>
+        <button class="hero-arrow next" aria-label="Next slide">›</button>
+        <div class="hero-dots" role="tablist"></div>
+    </section>
+
+    <div class="container">
+        <div class="home-cards" id="home-cards"></div>
+
+        <section class="row-section">
+            <div class="section-head"><h2 class="section-title" style="margin:0">Today's Deals</h2><a href="shopping.html?deals=1">See all deals</a></div>
+            <div id="row-deals"></div>
+        </section>
+
+        <section class="row-section">
+            <div class="section-head"><h2 class="section-title" style="margin:0">Best Sellers in Plushies</h2><a href="shopping.html?sort=rating">See more</a></div>
+            <div id="row-best"></div>
+        </section>
+
+        <section class="row-section hidden" id="recent-wrap">
+            <div class="section-head"><h2 class="section-title" style="margin:0">Your browsing history</h2><a href="shopping.html">Keep shopping</a></div>
+            <div id="row-recent"></div>
+        </section>
+
+        <section class="benefits" id="about" aria-label="Why SugarPlush">
+            <div class="benefit"><div class="b-ico">🚚</div><div><strong>Free delivery over $35</strong><span>Next-day delivery across the GTA</span></div></div>
+            <div class="benefit"><div class="b-ico">⚡</div><div><strong>Same-day in Toronto</strong><span>Order by 2 PM, $7.99 flat</span></div></div>
+            <div class="benefit"><div class="b-ico">🎁</div><div><strong>Gift-ready packaging</strong><span>Every plushie ships in a ribbon box</span></div></div>
+            <div class="benefit"><div class="b-ico">↩️</div><div><strong>30-day returns</strong><span>Hassle-free returns and replacements</span></div></div>
+        </section>
+    </div>
+</main>
+
+<div id="site-footer"></div>
+<script src="app.js"></script>
+<script>
+(function () {
+    const { $, $$, PRODUCTS, getProduct, getUser, getOrders, timeline, statusText, scroller, wireScrollers, recentViews, esc, firstName } = SP;
+
+    // Carousel
+    const slides = $$(".hero-slide"), dots = $(".hero-dots");
+    let cur = 0, timer;
+    dots.innerHTML = slides.map((_, i) => `<button role="tab" aria-label="Slide ${i + 1}"></button>`).join("");
+    const go = (i) => {
+        cur = (i + slides.length) % slides.length;
+        slides.forEach((s, j) => s.classList.toggle("active", j === cur));
+        $$("button", dots).forEach((d, j) => d.classList.toggle("active", j === cur));
+        clearInterval(timer); timer = setInterval(() => go(cur + 1), 6000);
+    };
+    $(".hero-arrow.prev").onclick = () => go(cur - 1);
+    $(".hero-arrow.next").onclick = () => go(cur + 1);
+    $$("button", dots).forEach((d, i) => d.onclick = () => go(i));
+    go(0);
+
+    // Home cards
+    const u = getUser();
+    const p = (id) => getProduct(id);
+    const active = getOrders().find((o) => timeline(o).status === "ofd");
+    let fourth;
+    if (active) {
+        const s = statusText(active);
+        fourth = `<div class="home-card track-card"><h3><span class="ofd-dot"></span>Your package is on its way</h3>
+            <div class="track-mini"><img src="${active.items[0].image}" alt=""><div><b>${esc(s.head)}</b><div class="muted">${esc(s.sub)}</div></div></div>
+            <a class="btn btn-primary" href="delivery.html?id=${active.id}">Track package</a>
+            <a class="hc-link" style="margin-top:12px" href="orders.html">See all orders</a></div>`;
+    } else if (!u) {
+        fourth = `<div class="home-card signin-card"><h3>Sign in for the best experience</h3><p class="muted">Track orders, save addresses and check out faster.</p>
+            <a class="btn btn-primary" href="signin.html">Sign in securely</a><a class="hc-link" href="signup.html">New here? Create an account</a></div>`;
+    } else {
+        fourth = `<div class="home-card"><h3>Hi ${esc(firstName(u))}, welcome back</h3>
+            <div class="quad"><a href="orders.html"><img src="${p("pingu").images[0]}" alt="">Your Orders</a><a href="cart.html"><img src="${p("bugs").images[0]}" alt="">Your Cart</a><a href="delivery.html"><img src="${p("marty").images[0]}" alt="">Track package</a><a href="account.html"><img src="${p("aristocat").images[0]}" alt="">Account</a></div>
+            <a class="hc-link" href="account.html">Go to your account</a></div>`;
+    }
+    $("#home-cards").innerHTML = `
+        <div class="home-card"><h3>Farm Friends</h3><a href="shopping.html?cat=farm"><img class="hc-img" src="${p("moomoo").images[0]}" alt="MooMoo the cow"></a><a class="hc-link" href="shopping.html?cat=farm">Shop Farm Friends</a></div>
+        <div class="home-card"><h3>Pets you can cuddle</h3>
+            <div class="quad"><a href="product.html?id=aristocat"><img src="${p("aristocat").images[0]}" alt="">Aristocat</a><a href="product.html?id=clifford"><img src="${p("clifford").images[0]}" alt="">Clifford</a><a href="product.html?id=bugs"><img src="${p("bugs").images[0]}" alt="">Bugs Bunny</a><a href="product.html?id=bugs"><img src="${p("bugs").images[1]}" alt="">Bunny, side view</a></div>
+            <a class="hc-link" href="shopping.html?cat=pets">See more pets</a></div>
+        <div class="home-card"><h3>Wildlife &amp; Fantasy</h3>
+            <div class="quad"><a href="product.html?id=simba"><img src="${p("simba").images[0]}" alt="">Simba</a><a href="product.html?id=marty"><img src="${p("marty").images[0]}" alt="">Marty</a><a href="product.html?id=unicorn"><img src="${p("unicorn").images[0]}" alt="">Unicorn</a><a href="product.html?id=pingu"><img src="${p("pingu").images[0]}" alt="">Pingu</a></div>
+            <a class="hc-link" href="shopping.html?cat=wild">Explore the wild</a></div>
+        ${fourth}`;
+
+    // Rows
+    $("#row-deals").innerHTML = scroller(PRODUCTS.filter((x) => x.listPrice).sort((a, b) => SP.pct(b) - SP.pct(a)));
+    $("#row-best").innerHTML = scroller(PRODUCTS.slice().sort((a, b) => b.reviews - a.reviews));
+    const recent = recentViews();
+    if (recent.length) { $("#recent-wrap").classList.remove("hidden"); $("#row-recent").innerHTML = scroller(recent.map(getProduct)); }
+    wireScrollers(document);
+})();
+</script>
+</body>
+</html>

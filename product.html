@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plushie – SugarPlush.ca</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="site-header"></div>
+
+<main id="main" class="container page">
+    <div id="pdp-root"></div>
+</main>
+
+<div id="site-footer"></div>
+<script src="app.js"></script>
+<script>
+(function () {
+    const { $, $$, esc, money, priceHtml, starsHtml, getProduct, catName, PRODUCTS, badgeHtml, pct, fmtDate, addDays, FREE_SHIP_MIN, scroller, wireScrollers, addToCart, getUser, firstName } = SP;
+    const p = getProduct(SP.param("id"));
+    const root = $("#pdp-root");
+    if (!p) {
+        root.innerHTML = `<div class="empty-state card"><div class="es-ico">🔎</div><h2>We couldn't find that plushie</h2><a class="btn btn-primary" href="shopping.html">Browse all plushies</a></div>`;
+        return;
+    }
+    SP.trackView(p.id);
+    document.title = p.title + " – SugarPlush.ca";
+
+    const now = new Date();
+    const cutoff = new Date(now); cutoff.setHours(14, 0, 0, 0);
+    const minsLeft = Math.max(0, Math.round((cutoff - now) / 60000));
+    const u = getUser();
+    const city = u && u.address ? `${u.address.city} ${(u.address.zip || "").split(" ")[0]}` : "Toronto M5B";
+    const off = pct(p);
+    const five = Math.round((p.rating - 4) * 80 + 12);
+    const rest = [0.62, 0.2, 0.1].map((x) => Math.round(x * (100 - five)));
+    const dist = [five, ...rest, 100 - five - rest.reduce((a, b) => a + b, 0)];
+    const reviewsData = [
+        { who: "Hannah P.", r: 5, title: "Softest plushie I've ever owned", body: `Bought ${p.name} as a birthday gift and ended up ordering a second one for myself. The fabric is unbelievably soft and the stitching is perfect.`, when: 3 },
+        { who: "Omar D.", r: 5, title: "Arrived same day, beautifully wrapped", body: "Ordered before lunch and it was at my door by 5 PM. The live tracking was a nice touch, and the ribbon box made it gift-ready.", when: 9 },
+        { who: "Chloe W.", r: 4, title: "Adorable, slightly smaller than expected", body: `Super cute and great quality. It's a little smaller than I pictured, so check the ${p.size} size before ordering.`, when: 21 }
+    ];
+
+    root.innerHTML = `
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> › <a href="shopping.html">Plushies</a> › <a href="shopping.html?cat=${p.category}">${catName(p.category)}</a> › <span>${esc(p.name)}</span></nav>
+    <div class="pdp">
+        <div class="gallery">
+            <div class="thumbs">${p.images.map((src, i) => `<button type="button" class="${i === 0 ? "active" : ""}" data-src="${src}" aria-label="Image ${i + 1}"><img src="${src}" alt=""></button>`).join("")}</div>
+            <div class="main-img" id="main-img" title="Click to zoom"><img src="${p.images[0]}" alt="${esc(p.title)}"></div>
+        </div>
+
+        <div class="pdp-info">
+            <a class="brand" href="shopping.html">Visit the SugarPlush Store</a>
+            <h1>${esc(p.title)}</h1>
+            <div class="rating-line"><b>${p.rating}</b> ${starsHtml(p.rating)} <a href="#reviews">${p.reviews.toLocaleString()} ratings</a> ${badgeHtml(p) ? "· " + badgeHtml(p) : ""}</div>
+            <div class="muted" style="font-size:13px;margin-top:4px">${Math.round(p.reviews / 4).toLocaleString()}+ bought in past month</div>
+            <hr>
+            <div>${off ? `<span class="save-pct">-${off}%</span>` : ""}${priceHtml(p.price, "price-lg")}</div>
+            ${p.listPrice ? `<div class="list-price">List Price: <s>${money(p.listPrice)}</s></div>` : ""}
+            <div class="muted" style="font-size:13px;margin-top:4px">Free returns · Gift wrap included</div>
+            <hr>
+            <table class="spec-table">
+                <tr><td>Brand</td><td>SugarPlush</td></tr>
+                <tr><td>Character</td><td>${esc(p.name)} ${p.emoji}</td></tr>
+                <tr><td>Size</td><td>${esc(p.size)}</td></tr>
+                <tr><td>Material</td><td>${esc(p.material)}</td></tr>
+                <tr><td>Age range</td><td>All ages</td></tr>
+            </table>
+            <hr>
+            <h3 style="font-size:16px">About this item</h3>
+            <ul class="bullets">${p.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+        </div>
+
+        <aside class="card buybox" aria-label="Buy box">
+            ${priceHtml(p.price, "price-md")}
+            <div class="bb-delivery">${minsLeft > 0
+                ? `<b>Same-day delivery today</b> (from $7.99). Order within <span class="ok"><b>${Math.floor(minsLeft / 60)} hrs ${minsLeft % 60} mins</b></span>.`
+                : `<b>FREE delivery ${fmtDate(addDays(now, 1), { weekday: "long", month: "long", day: "numeric" })}</b> on orders over $${FREE_SHIP_MIN}.`}</div>
+            <div style="font-size:13px">📍 <a href="${u ? "account.html#addresses" : "signin.html"}">Deliver to ${u ? esc(firstName(u)) + " – " : ""}${esc(city)}</a></div>
+            <div class="stock">In Stock</div>
+            <label for="qty" class="sr-only">Quantity</label>
+            <select id="qty">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">Quantity: ${i + 1}</option>`).join("")}</select>
+            <button class="btn btn-primary btn-lg" id="add">Add to cart</button>
+            <button class="btn btn-buy btn-lg" id="buy">Buy Now</button>
+            <div class="secure">${SP.ICONS.lock} Secure transaction</div>
+            <div class="bb-meta"><span>Ships from</span><span>SugarPlush</span><span>Sold by</span><span>SugarPlush</span><span>Returns</span><span>30-day refund/replacement</span><span>Packaging</span><span>Gift-ready ribbon box</span></div>
+        </aside>
+    </div>
+
+    <section class="row-section"><h2 class="section-title">Customers who viewed this also viewed</h2><div id="related"></div></section>
+
+    <section class="row-section" id="reviews">
+        <div class="reviews">
+            <div>
+                <h2 class="section-title">Customer reviews</h2>
+                <div class="rating-line" style="font-size:16px">${starsHtml(p.rating)} <b>${p.rating} out of 5</b></div>
+                <div class="muted">${p.reviews.toLocaleString()} global ratings</div>
+                <div class="hist">${[5, 4, 3, 2, 1].map((s, i) => `<div class="hist-row"><span>${s} star</span><div class="hist-bar"><i style="width:${dist[i]}%"></i></div><span>${dist[i]}%</span></div>`).join("")}</div>
+            </div>
+            <div>
+                <h3 style="font-size:16px">Top reviews from Canada</h3>
+                ${reviewsData.map((r) => `<article class="review">
+                    <div class="who"><span class="av">👤</span>${esc(r.who)}</div>
+                    <div class="rating-line">${starsHtml(r.r)} <b>${esc(r.title)}</b></div>
+                    <div class="muted" style="font-size:12px">Reviewed in Canada on ${fmtDate(addDays(now, -r.when), { month: "long", day: "numeric", year: "numeric" })} · <span class="verified">Verified Purchase</span></div>
+                    <p style="margin:6px 0 0">${esc(r.body)}</p></article>`).join("")}
+            </div>
+        </div>
+    </section>`;
+
+    // Gallery
+    const main = $("#main-img"), mainImg = $("img", main);
+    $$(".thumbs button").forEach((b) => {
+        const show = () => { $$(".thumbs button").forEach((x) => x.classList.toggle("active", x === b)); mainImg.src = b.dataset.src; };
+        b.addEventListener("mouseenter", show); b.addEventListener("click", show);
+    });
+    main.addEventListener("click", () => main.classList.toggle("zoom"));
+    main.addEventListener("mousemove", (e) => {
+        if (!main.classList.contains("zoom")) return;
+        const r = main.getBoundingClientRect();
+        mainImg.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+    });
+
+    $("#add").onclick = () => addToCart(p.id, $("#qty").value);
+    $("#buy").onclick = () => { addToCart(p.id, $("#qty").value); location.href = "checkout.html"; };
+
+    const related = PRODUCTS.filter((x) => x.id !== p.id).sort((a, b) => (b.category === p.category) - (a.category === p.category) || b.rating - a.rating);
+    $("#related").innerHTML = scroller(related);
+    wireScrollers(root);
+})();
+</script>
+</body>
+</html>
