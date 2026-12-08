@@ -21,10 +21,9 @@
                 <label for="sort" class="muted" style="font-size:13px">Sort by:</label>
                 <select id="sort" class="sort-select">
                     <option value="featured">Featured</option>
-                    <option value="price-asc">Price: Low to High</option>
-                    <option value="price-desc">Price: High to Low</option>
-                    <option value="rating">Avg. Customer Review</option>
-                    <option value="new">Newest Arrivals</option>
+                    <option value="price-asc">Price: low to high</option>
+                    <option value="price-desc">Price: high to low</option>
+                    <option value="new">Newest first</option>
                 </select>
             </div>
         </div>
@@ -33,21 +32,16 @@
     <div class="container page">
         <div class="shop-layout">
             <aside class="filters" id="filters" aria-label="Filters">
-                <h4>Department</h4>
+                <h4>Category</h4>
                 <div id="f-cats"></div>
-                <h4>Customer Reviews</h4>
-                <div id="f-rating"></div>
                 <h4>Price</h4>
                 <div id="f-price"></div>
-                <h4>Deals &amp; Discounts</h4>
-                <label><input type="checkbox" id="f-deals"> Today's Deals</label>
-                <h4>Delivery</h4>
-                <label><input type="checkbox" checked disabled> Same-day eligible (Toronto)</label>
+                <h4>Sale</h4>
+                <label><input type="checkbox" id="f-deals"> On sale only</label>
                 <p style="margin-top:16px"><a class="clear" href="shopping.html">Clear all filters</a></p>
             </aside>
             <section>
-                <h1 class="section-title" id="results-title">Results</h1>
-                <p class="muted" style="margin-top:-8px">Check each product page for other buying options. Prices include free gift wrap.</p>
+                <h1 class="section-title" id="results-title">All plushies</h1>
                 <div class="product-grid" id="grid"></div>
             </section>
         </div>
@@ -58,12 +52,11 @@
 <script src="app.js"></script>
 <script>
 (function () {
-    const { $, $$, PRODUCTS, CATEGORIES, catName, productCard, esc, starsHtml } = SP;
+    const { $, $$, PRODUCTS, CATEGORIES, catName, productCard, esc } = SP;
     const params = new URLSearchParams(location.search);
     const state = {
         q: (params.get("q") || "").trim(),
         cats: (params.get("cat") || "").split(",").filter(Boolean),
-        rating: parseFloat(params.get("rating")) || 0,
         price: params.get("price") || "",
         deals: params.get("deals") === "1",
         sort: params.get("sort") || "featured"
@@ -74,7 +67,6 @@
         const p = new URLSearchParams();
         if (state.q) p.set("q", state.q);
         if (state.cats.length) p.set("cat", state.cats.join(","));
-        if (state.rating) p.set("rating", state.rating);
         if (state.price) p.set("price", state.price);
         if (state.deals) p.set("deals", "1");
         if (state.sort !== "featured") p.set("sort", state.sort);
@@ -84,13 +76,11 @@
 
     function renderFilters() {
         $("#f-cats").innerHTML = CATEGORIES.map((c) => `<label><input type="checkbox" value="${c.id}" ${state.cats.includes(c.id) ? "checked" : ""}> ${c.name}</label>`).join("");
-        $("#f-rating").innerHTML = [4.5, 4].map((r) => `<a href="#" class="f-link ${state.rating === r ? "active" : ""}" data-r="${r}">${starsHtml(r)} &amp; Up</a>`).join("");
-        $("#f-price").innerHTML = PRICES.map((p) => `<a href="#" class="f-link ${state.price === p.id ? "active" : ""}" data-p="${p.id}">${p.label}</a>`).join("");
+        $("#f-price").innerHTML = PRICES.map((p) => `<button type="button" class="f-link ${state.price === p.id ? "active" : ""}" data-p="${p.id}" aria-pressed="${state.price === p.id}">${p.label}</button>`).join("");
         $("#f-deals").checked = state.deals;
         $("#sort").value = state.sort;
         $$("#f-cats input").forEach((i) => i.onchange = () => { state.cats = $$("#f-cats input:checked").map((x) => x.value); sync(); });
-        $$("#f-rating a").forEach((a) => a.onclick = (e) => { e.preventDefault(); const r = parseFloat(a.dataset.r); state.rating = state.rating === r ? 0 : r; renderFilters(); sync(); });
-        $$("#f-price a").forEach((a) => a.onclick = (e) => { e.preventDefault(); state.price = state.price === a.dataset.p ? "" : a.dataset.p; renderFilters(); sync(); });
+        $$("#f-price button").forEach((a) => a.onclick = () => { state.price = state.price === a.dataset.p ? "" : a.dataset.p; renderFilters(); sync(); });
     }
     $("#f-deals").onchange = (e) => { state.deals = e.target.checked; sync(); };
     $("#sort").onchange = (e) => { state.sort = e.target.value; sync(); };
@@ -101,21 +91,19 @@
         let list = PRODUCTS.filter((p) =>
             (!q || (p.title + " " + p.name + " " + catName(p.category)).toLowerCase().includes(q)) &&
             (!state.cats.length || state.cats.includes(p.category)) &&
-            (!state.rating || p.rating >= state.rating) &&
             (!state.price || PRICES.find((x) => x.id === state.price).f(p)) &&
             (!state.deals || p.listPrice));
         const sorters = {
             "price-asc": (a, b) => a.price - b.price,
             "price-desc": (a, b) => b.price - a.price,
-            rating: (a, b) => b.rating - a.rating || b.reviews - a.reviews,
             new: (a, b) => b.added - a.added,
             featured: (a, b) => a.sku - b.sku
         };
         list.sort(sorters[state.sort] || sorters.featured);
 
-        const label = state.q ? `for <span class="q">"${esc(state.q)}"</span>` : state.cats.length ? `in <span class="q">${state.cats.map(catName).join(", ")}</span>` : state.deals ? `in <span class="q">Today's Deals</span>` : `in <span class="q">All Plushies</span>`;
-        $("#results-summary").innerHTML = `${list.length ? `1-${list.length} of ${list.length}` : "0"} results ${label}`;
-        $("#results-title").textContent = state.deals ? "Today's Deals" : state.sort === "rating" ? "Best Sellers" : state.sort === "new" ? "New Arrivals" : state.cats.length === 1 ? catName(state.cats[0]) : "Results";
+        const label = state.q ? ` for <span class="q">"${esc(state.q)}"</span>` : "";
+        $("#results-summary").innerHTML = `<b>${list.length}</b> plushie${list.length === 1 ? "" : "s"}${label}`;
+        $("#results-title").textContent = state.q ? "Search results" : state.deals ? "On sale" : state.cats.length === 1 ? catName(state.cats[0]) : state.sort === "new" && !state.cats.length ? "New arrivals" : "All plushies";
         document.title = ($("#results-title").textContent) + " – SugarPlush.ca";
         $("#grid").innerHTML = list.length ? list.map(productCard).join("") :
             `<div class="empty-state card" style="grid-column:1/-1"><div class="es-ico">🧸</div><h2>No plushies match your search</h2><p class="muted">Try a different keyword or clear some filters.</p><a class="btn btn-primary" href="shopping.html">See all plushies</a></div>`;

@@ -34,7 +34,7 @@
             <div style="font-size:44px">📦</div>
             <h1 style="font-size:24px">Track a package</h1>
             ${id ? `<div class="alert alert-err">We couldn't find order <b>${esc(id)}</b>. Check the number and try again.</div>` : `<p class="muted">Enter your order number to see live delivery status.</p>`}
-            <form id="lookup"><input id="lookup-id" placeholder="e.g. 702-4418265-3390117" aria-label="Order number" value="${esc(id || "")}"><button class="btn btn-primary" type="submit">Track</button></form>
+            <form id="lookup"><input id="lookup-id" placeholder="e.g. SP-44182653" aria-label="Order number" value="${esc(id || "")}"><button class="btn btn-primary" type="submit">Track</button></form>
         </div>
         <h2 class="section-title" style="margin-top:30px">Your recent shipments</h2>
         <div class="product-grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
@@ -88,8 +88,8 @@
         }).join("");
 
         root.innerHTML = `
-        ${placed ? `<div class="alert alert-ok placed-banner no-print">✔ <div><b>Order placed, thank you!</b> A confirmation for order <b>${esc(order.id)}</b> has been sent to ${esc((SP.getUser() || {}).email || "your email")}. ${order.speed === "same" ? "Your plushies are already out for delivery." : ""}</div></div>` : ""}
-        <nav class="breadcrumbs no-print"><a href="account.html">Your Account</a> › <a href="orders.html">Your Orders</a> › <span>Track package</span></nav>
+        ${placed ? `<div class="alert alert-ok placed-banner no-print">✔ <div><b>Thank you, your order is placed!</b> Your order number is <b>${esc(order.id)}</b>. ${order.speed === "same" ? "Your plushies are already out for delivery." : ""}</div></div>` : ""}
+        <nav class="breadcrumbs no-print"><a href="orders.html">Your orders</a> › <span>Order ${esc(order.id)}</span></nav>
 
         <section class="card track-hero">
             <div>
@@ -137,7 +137,7 @@
                 ${isOfd ? `<div class="stops-bar">
                     <div><div class="stops-num">${t.stopsAway}</div><div class="muted" style="font-size:12px">stop${t.stopsAway === 1 ? "" : "s"} away</div></div>
                     <div class="stops-dots" aria-hidden="true"><i class="cur"></i>${"<i></i>".repeat(Math.max(0, t.stopsAway - 1))}<i class="you"></i></div>
-                    <div class="muted" style="font-size:13px;margin-left:auto">Your driver is delivering nearby. We'll notify you when they're 1 stop away.</div>
+                    <div class="muted" style="font-size:13px;margin-left:auto">The map refreshes every 30 seconds while this page is open.</div>
                 </div>` : ""}
             </section>
 
@@ -145,7 +145,7 @@
                 <h2>Items in this shipment (${itemCount})</h2>
                 <div class="item-lines">${order.items.map((i) => `<div class="il">
                     <a href="product.html?id=${i.id}"><img src="${i.image}" alt=""></a>
-                    <div><a class="il-name" href="product.html?id=${i.id}">${esc(i.title || i.name)}</a><div class="muted" style="font-size:13px">Qty: ${i.qty} · ${money(i.price)} each · Sold by SugarPlush</div>
+                    <div><a class="il-name" href="product.html?id=${i.id}">${esc(i.title || i.name)}</a><div class="muted" style="font-size:13px">Qty: ${i.qty} · ${money(i.price)} each</div>
                         ${getProduct(i.id) ? `<button class="btn btn-secondary btn-sm no-print" style="margin-top:6px" data-add="${i.id}">🔁 Buy it again</button>` : ""}</div>
                     <div class="il-price">${money(i.price * i.qty)}</div></div>`).join("")}</div>
             </section>
@@ -188,7 +188,7 @@
                 <h2>${isOfd ? "Your driver" : "Delivery partner"}</h2>
                 <div class="driver">
                     <div class="d-av">${esc(order.truck.driver.split(" ").map((x) => x[0]).join(""))}</div>
-                    <div class="d-meta"><div class="d-name">${esc(order.truck.driver)}</div><div class="muted" style="font-size:13px">★ ${order.truck.rating} · SugarPlush Express</div></div>
+                    <div class="d-meta"><div class="d-name">${esc(order.truck.driver)}</div><div class="muted" style="font-size:13px">SugarPlush Express</div></div>
                 </div>
                 <dl class="kv">
                     <dt>Truck</dt><dd><span class="code">${esc(order.truck.code)}</span></dd>
@@ -197,31 +197,14 @@
                     <dt>Ships from</dt><dd>${esc(WAREHOUSE.name)}<br><span class="muted" style="font-size:12px">${esc(WAREHOUSE.address)}</span></dd>
                     <dt>Distance</dt><dd>${order.distanceKm} km</dd>
                 </dl>
-                ${isOfd ? `<div class="driver" style="margin-top:14px"><div class="d-actions" style="flex:1"><button class="btn btn-secondary btn-sm btn-block no-print" data-contact="call">📞 Call driver</button><button class="btn btn-secondary btn-sm btn-block no-print" data-contact="msg">💬 Message</button></div></div>` : ""}
             </section>
 
-            <section class="card card-pad no-print">
-                <h2>Need help with this delivery?</h2>
-                <div class="help-list">
-                    ${isDel ? `<a href="#" data-help="missing">Package didn't arrive <span>›</span></a><a href="orders.html">Return or replace items <span>›</span></a>` : `<a href="#" data-help="instructions">Update delivery instructions <span>›</span></a><a href="#" data-help="reschedule">Change delivery window <span>›</span></a>`}
-                    <a href="#" data-help="receipt">Download invoice <span>›</span></a>
-                    <a href="account.html#help">Contact customer service <span>›</span></a>
-                    <a href="orders.html">View all orders <span>›</span></a>
-                </div>
-            </section>
           </div>
         </div>`;
 
         $("#print").onclick = () => window.print();
         $("#share").onclick = () => copy(location.origin + location.pathname + "?id=" + encodeURIComponent(order.id), "Tracking link copied");
         $$("[data-copy]").forEach((b) => b.onclick = () => copy(b.dataset.copy, "Tracking ID copied"));
-        $$("[data-contact]").forEach((b) => b.onclick = () => SP.info(b.dataset.contact === "call" ? `Connecting you to ${order.truck.driver}… (demo)` : `Message sent to ${order.truck.driver} (demo)`));
-        $$("[data-help]").forEach((a) => a.onclick = (e) => {
-            e.preventDefault();
-            const h = a.dataset.help;
-            if (h === "receipt") return window.print();
-            SP.info({ missing: "We've opened a delivery investigation. Expect an update within 24 hours.", instructions: "Delivery instructions can be updated until your driver is 1 stop away.", reschedule: "Window changes are available for orders not yet out for delivery." }[h]);
-        });
     }
 
     function copy(text, msg) {

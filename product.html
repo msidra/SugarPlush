@@ -20,7 +20,7 @@
 <script src="app.js"></script>
 <script>
 (function () {
-    const { $, $$, esc, money, priceHtml, starsHtml, getProduct, catName, PRODUCTS, badgeHtml, pct, fmtDate, addDays, FREE_SHIP_MIN, scroller, wireScrollers, addToCart, getUser, firstName } = SP;
+    const { $, $$, esc, money, priceHtml, getProduct, catName, PRODUCTS, badgeHtml, pct, fmtDate, addDays, FREE_SHIP_MIN, scroller, wireScrollers, addToCart } = SP;
     const p = getProduct(SP.param("id"));
     const root = $("#pdp-root");
     if (!p) {
@@ -31,86 +31,53 @@
     document.title = p.title + " – SugarPlush.ca";
 
     const now = new Date();
-    const cutoff = new Date(now); cutoff.setHours(14, 0, 0, 0);
-    const minsLeft = Math.max(0, Math.round((cutoff - now) / 60000));
-    const u = getUser();
-    const city = u && u.address ? `${u.address.city} ${(u.address.zip || "").split(" ")[0]}` : "Toronto M5B";
+    // Same rule as checkout: same-day is offered while the last window (ends 8 PM) is still 90+ minutes away.
+    const lastWindowEnd = new Date(now); lastWindowEnd.setHours(20, 0, 0, 0);
+    const sameDayOpen = lastWindowEnd - now > 90 * 60000;
     const off = pct(p);
-    const five = Math.round((p.rating - 4) * 80 + 12);
-    const rest = [0.62, 0.2, 0.1].map((x) => Math.round(x * (100 - five)));
-    const dist = [five, ...rest, 100 - five - rest.reduce((a, b) => a + b, 0)];
-    const reviewsData = [
-        { who: "Hannah P.", r: 5, title: "Softest plushie I've ever owned", body: `Bought ${p.name} as a birthday gift and ended up ordering a second one for myself. The fabric is unbelievably soft and the stitching is perfect.`, when: 3 },
-        { who: "Omar D.", r: 5, title: "Arrived same day, beautifully wrapped", body: "Ordered before lunch and it was at my door by 5 PM. The live tracking was a nice touch, and the ribbon box made it gift-ready.", when: 9 },
-        { who: "Chloe W.", r: 4, title: "Adorable, slightly smaller than expected", body: `Super cute and great quality. It's a little smaller than I pictured, so check the ${p.size} size before ordering.`, when: 21 }
-    ];
+    const shortDate = (d) => fmtDate(d, { weekday: "short", month: "short", day: "numeric" });
 
     root.innerHTML = `
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="index.html">Home</a> › <a href="shopping.html">Plushies</a> › <a href="shopping.html?cat=${p.category}">${catName(p.category)}</a> › <span>${esc(p.name)}</span></nav>
-    <div class="pdp">
+    <div class="pdp two">
         <div class="gallery">
-            <div class="thumbs">${p.images.map((src, i) => `<button type="button" class="${i === 0 ? "active" : ""}" data-src="${src}" aria-label="Image ${i + 1}"><img src="${src}" alt=""></button>`).join("")}</div>
+            <div class="thumbs">${p.images.length > 1 ? p.images.map((src, i) => `<button type="button" class="${i === 0 ? "active" : ""}" data-src="${src}" aria-label="Image ${i + 1}"><img src="${src}" alt=""></button>`).join("") : ""}</div>
             <div class="main-img" id="main-img" title="Click to zoom"><img src="${p.images[0]}" alt="${esc(p.title)}"></div>
         </div>
 
         <div class="pdp-info">
-            <a class="brand" href="shopping.html">Visit the SugarPlush Store</a>
+            <div class="p-cat">${p.emoji} ${catName(p.category)} ${badgeHtml(p)}</div>
             <h1>${esc(p.title)}</h1>
-            <div class="rating-line"><b>${p.rating}</b> ${starsHtml(p.rating)} <a href="#reviews">${p.reviews.toLocaleString()} ratings</a> ${badgeHtml(p) ? "· " + badgeHtml(p) : ""}</div>
-            <div class="muted" style="font-size:13px;margin-top:4px">${Math.round(p.reviews / 4).toLocaleString()}+ bought in past month</div>
-            <hr>
-            <div>${off ? `<span class="save-pct">-${off}%</span>` : ""}${priceHtml(p.price, "price-lg")}</div>
-            ${p.listPrice ? `<div class="list-price">List Price: <s>${money(p.listPrice)}</s></div>` : ""}
-            <div class="muted" style="font-size:13px;margin-top:4px">Free returns · Gift wrap included</div>
-            <hr>
+            <div class="pdp-price">${priceHtml(p.price, "price-lg")}${p.listPrice ? ` <s class="list-price">${money(p.listPrice)}</s> <span class="save-pct">Save ${off}%</span>` : ""}</div>
+
+            <div class="buy-row">
+                <label for="qty" class="sr-only">Quantity</label>
+                <select id="qty">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">Qty ${i + 1}</option>`).join("")}</select>
+                <button class="btn btn-primary btn-lg" id="add">Add to cart</button>
+                <button class="btn btn-buy btn-lg" id="buy">Buy now</button>
+            </div>
+
+            <div class="delivery-box">
+                <h3>Delivery options</h3>
+                <ul>
+                    ${sameDayOpen ? `<li><b>Same-day</b> · Today · $7.99</li>` : ""}
+                    <li><b>Next-day</b> · ${shortDate(addDays(now, 1))} · ${FREE_SHIP_MIN > 0 ? `Free over $${FREE_SHIP_MIN}, otherwise $5.99` : "Free"}</li>
+                    <li><b>Standard</b> · ${shortDate(addDays(now, 4))} · Free</li>
+                </ul>
+                <p class="muted">You choose the option and a time window at checkout.</p>
+            </div>
+
+            <h3 class="pdp-h">About ${esc(p.name)}</h3>
+            <ul class="bullets">${p.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
             <table class="spec-table">
-                <tr><td>Brand</td><td>SugarPlush</td></tr>
-                <tr><td>Character</td><td>${esc(p.name)} ${p.emoji}</td></tr>
                 <tr><td>Size</td><td>${esc(p.size)}</td></tr>
                 <tr><td>Material</td><td>${esc(p.material)}</td></tr>
-                <tr><td>Age range</td><td>All ages</td></tr>
+                <tr><td>Category</td><td><a href="shopping.html?cat=${p.category}">${catName(p.category)}</a></td></tr>
             </table>
-            <hr>
-            <h3 style="font-size:16px">About this item</h3>
-            <ul class="bullets">${p.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
         </div>
-
-        <aside class="card buybox" aria-label="Buy box">
-            ${priceHtml(p.price, "price-md")}
-            <div class="bb-delivery">${minsLeft > 0
-                ? `<b>Same-day delivery today</b> (from $7.99). Order within <span class="ok"><b>${Math.floor(minsLeft / 60)} hrs ${minsLeft % 60} mins</b></span>.`
-                : `<b>FREE delivery ${fmtDate(addDays(now, 1), { weekday: "long", month: "long", day: "numeric" })}</b> on orders over $${FREE_SHIP_MIN}.`}</div>
-            <div style="font-size:13px">📍 <a href="${u ? "account.html#addresses" : "signin.html"}">Deliver to ${u ? esc(firstName(u)) + " – " : ""}${esc(city)}</a></div>
-            <div class="stock">In Stock</div>
-            <label for="qty" class="sr-only">Quantity</label>
-            <select id="qty">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">Quantity: ${i + 1}</option>`).join("")}</select>
-            <button class="btn btn-primary btn-lg" id="add">Add to cart</button>
-            <button class="btn btn-buy btn-lg" id="buy">Buy Now</button>
-            <div class="secure">${SP.ICONS.lock} Secure transaction</div>
-            <div class="bb-meta"><span>Ships from</span><span>SugarPlush</span><span>Sold by</span><span>SugarPlush</span><span>Returns</span><span>30-day refund/replacement</span><span>Packaging</span><span>Gift-ready ribbon box</span></div>
-        </aside>
     </div>
 
-    <section class="row-section"><h2 class="section-title">Customers who viewed this also viewed</h2><div id="related"></div></section>
-
-    <section class="row-section" id="reviews">
-        <div class="reviews">
-            <div>
-                <h2 class="section-title">Customer reviews</h2>
-                <div class="rating-line" style="font-size:16px">${starsHtml(p.rating)} <b>${p.rating} out of 5</b></div>
-                <div class="muted">${p.reviews.toLocaleString()} global ratings</div>
-                <div class="hist">${[5, 4, 3, 2, 1].map((s, i) => `<div class="hist-row"><span>${s} star</span><div class="hist-bar"><i style="width:${dist[i]}%"></i></div><span>${dist[i]}%</span></div>`).join("")}</div>
-            </div>
-            <div>
-                <h3 style="font-size:16px">Top reviews from Canada</h3>
-                ${reviewsData.map((r) => `<article class="review">
-                    <div class="who"><span class="av">👤</span>${esc(r.who)}</div>
-                    <div class="rating-line">${starsHtml(r.r)} <b>${esc(r.title)}</b></div>
-                    <div class="muted" style="font-size:12px">Reviewed in Canada on ${fmtDate(addDays(now, -r.when), { month: "long", day: "numeric", year: "numeric" })} · <span class="verified">Verified Purchase</span></div>
-                    <p style="margin:6px 0 0">${esc(r.body)}</p></article>`).join("")}
-            </div>
-        </div>
-    </section>`;
+    <section class="row-section"><h2 class="section-title">You may also like</h2><div id="related"></div></section>`;
 
     // Gallery
     const main = $("#main-img"), mainImg = $("img", main);
@@ -128,7 +95,7 @@
     $("#add").onclick = () => addToCart(p.id, $("#qty").value);
     $("#buy").onclick = () => { addToCart(p.id, $("#qty").value); location.href = "checkout.html"; };
 
-    const related = PRODUCTS.filter((x) => x.id !== p.id).sort((a, b) => (b.category === p.category) - (a.category === p.category) || b.rating - a.rating);
+    const related = PRODUCTS.filter((x) => x.id !== p.id).sort((a, b) => (b.category === p.category) - (a.category === p.category) || a.sku - b.sku);
     $("#related").innerHTML = scroller(related);
     wireScrollers(root);
 })();

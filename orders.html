@@ -13,12 +13,12 @@
 <div id="site-header"></div>
 
 <main id="main" class="container page" style="max-width:1000px">
-    <nav class="breadcrumbs"><a href="account.html">Your Account</a> › <span>Your Orders</span></nav>
+    
     <div class="orders-top">
         <h1>Your Orders</h1>
         <form class="orders-search" id="search" role="search">
-            <input id="q" type="search" placeholder="Search by order # or plushie name" aria-label="Search all orders">
-            <button class="btn btn-buy" type="submit">Search Orders</button>
+            <input id="q" type="search" placeholder="Order number or plushie name" aria-label="Search all orders">
+            <button class="btn btn-primary" type="submit">Search</button>
         </form>
     </div>
     <div class="tabs" role="tablist" id="tabs"></div>
@@ -32,7 +32,7 @@
     const { $, $$, esc, money, getOrders, timeline, statusText, fmtShort, getProduct } = SP;
     const orders = getOrders().map((o) => ({ o, t: timeline(o) }));
     const TABS = [
-        { id: "all", label: "Orders", f: () => true },
+        { id: "all", label: "All orders", f: () => true },
         { id: "ofd", label: "Out for delivery", f: (x) => x.t.status === "ofd" },
         { id: "open", label: "Not yet delivered", f: (x) => x.t.status !== "delivered" },
         { id: "delivered", label: "Delivered", f: (x) => x.t.status === "delivered" }
@@ -45,15 +45,13 @@
         $$("#tabs button").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
 
         const needle = q.trim().toLowerCase();
-        const shown = orders.filter(TABS.find((t) => t.id === tab).f).filter((x) => !needle || x.o.id.includes(needle) || x.o.items.some((i) => (i.title || i.name).toLowerCase().includes(needle)));
+        const shown = orders.filter(TABS.find((t) => t.id === tab).f).filter((x) => !needle || x.o.id.toLowerCase().includes(needle) || x.o.items.some((i) => (i.title || i.name).toLowerCase().includes(needle)));
         $("#list").innerHTML = shown.length ? `<p class="muted" style="margin-top:0"><b>${shown.length} order${shown.length === 1 ? "" : "s"}</b>${needle ? ` matching "${esc(q)}"` : ""}</p>` + shown.map(({ o, t }) => {
             const s = statusText(o, t);
             return `<article class="card order-card">
                 <div class="order-card-head">
-                    <div>ORDER PLACED<b>${fmtShort(o.createdAt)}</b></div>
-                    <div>TOTAL<b>${money(o.total)}</b></div>
-                    <div>SHIP TO<b>${esc(o.address.name)}</b></div>
-                    <div class="oid">ORDER # ${esc(o.id)}<b><a href="delivery.html?id=${encodeURIComponent(o.id)}#details">View order details</a></b></div>
+                    <div><b>Order ${esc(o.id)}</b>Placed ${fmtShort(o.createdAt)} · ${o.items.reduce((n, i) => n + i.qty, 0)} item${o.items.reduce((n, i) => n + i.qty, 0) === 1 ? "" : "s"}</div>
+                    <div class="oid"><b>${money(o.total)}</b>Total</div>
                 </div>
                 <div class="order-card-body">
                     <div>
@@ -64,14 +62,11 @@
                             ${getProduct(i.id) ? `<button class="btn btn-secondary btn-sm" style="margin-top:6px" data-add="${i.id}">🔁 Buy it again</button>` : ""}</div></div>`).join("")}</div>
                     </div>
                     <div class="order-actions">
-                        <a class="btn ${t.status === "ofd" ? "btn-primary" : "btn-secondary"} btn-block" href="delivery.html?id=${encodeURIComponent(o.id)}">Track package</a>
-                        <a class="btn btn-secondary btn-block" href="delivery.html?id=${encodeURIComponent(o.id)}#details">View order details</a>
-                        ${t.status === "delivered" ? `<button class="btn btn-secondary btn-block" data-return>Return or replace items</button><a class="btn btn-secondary btn-block" href="product.html?id=${o.items[0].id}#reviews">Write a product review</a>` : `<button class="btn btn-secondary btn-block" data-help>Problem with order</button>`}
+                        <a class="btn ${t.status === "ofd" ? "btn-primary" : "btn-secondary"} btn-block" href="delivery.html?id=${encodeURIComponent(o.id)}">${t.status === "delivered" ? "View delivery" : "Track order"}</a>
+                        <a class="btn btn-secondary btn-block" href="delivery.html?id=${encodeURIComponent(o.id)}#details">Order details</a>
                     </div>
                 </div></article>`;
         }).join("") : `<div class="empty-state card"><div class="es-ico">📭</div><h2>No orders here yet</h2><p class="muted">${needle ? "No orders match your search." : "When you place an order it will show up here."}</p><a class="btn btn-primary" href="shopping.html">Start shopping</a></div>`;
-        $$("[data-return]").forEach((b) => b.onclick = () => SP.info("Return started. Drop off your plushie at any Canada Post location (demo)."));
-        $$("[data-help]").forEach((b) => b.onclick = () => SP.info("Our support team will contact you shortly (demo)."));
     }
 
     $("#search").onsubmit = (e) => { e.preventDefault(); q = $("#q").value; tab = "all"; render(); };

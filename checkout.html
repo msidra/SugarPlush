@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Secure Checkout – SugarPlush.ca</title>
+    <title>Checkout – SugarPlush</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -12,9 +12,9 @@
 <body>
 <header class="checkout-header">
     <div class="container">
-        <a href="index.html" style="font-size:22px;font-weight:600">🧸 SugarPlush<span style="font-size:13px;color:#ffc1dd">.ca</span></a>
+        <a href="index.html" style="font-size:22px;font-weight:700">🧸 SugarPlush</a>
         <h1>Checkout (<a href="cart.html" id="item-count">0 items</a>)</h1>
-        <span class="lock" id="lock"></span>
+        <a href="cart.html" style="font-size:14px">← Back to cart</a>
     </div>
 </header>
 
@@ -23,14 +23,13 @@
 </main>
 
 <footer style="text-align:center;font-size:12px;color:#7a6f73;padding:20px">
-    <a href="account.html#help">Help</a> · <a href="cart.html">Return to cart</a><br>© 2025 SugarPlush. All Rights Reserved. 🎀 · Demo checkout – no real payment is taken.
+    © 2025 SugarPlush. All Rights Reserved. 🎀 · Demo checkout, no real payment is taken.
 </footer>
 
 <script src="app.js"></script>
 <script>
 (function () {
     const { $, $$, esc, money, cartLines, cartCount, cartSubtotal, pricing, getUser, updateUser, WINDOWS, fmtDate, addDays, createOrder } = SP;
-    $("#lock").innerHTML = SP.ICONS.lock + " Secure checkout";
     const root = $("#checkout-root");
     const lines = cartLines();
     $("#item-count").textContent = `${cartCount()} item${cartCount() === 1 ? "" : "s"}`;
@@ -131,8 +130,8 @@
               <div>
                 <h2>Review items</h2>
                 <div class="ok" style="font-weight:600">Arriving ${state.speed === "same" ? "today" : fmtDate(sp.date, { weekday: "long", month: "long", day: "numeric" })}, ${win.label}</div>
-                <div class="review-items">${cartLines().map((l) => `<div class="ri"><img src="${l.product.images[0]}" alt=""><div style="flex:1"><b>${esc(l.product.title)}</b><div class="muted" style="font-size:13px">Qty: ${l.qty} · Sold by SugarPlush</div></div><b>${money(l.product.price * l.qty)}</b></div>`).join("")}</div>
-                <div style="display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-lg place">Place your order</button><span class="muted" style="font-size:12px">Order total: <b style="color:#b12704">${money(pr.total)}</b>. By placing your order you agree to SugarPlush's demo conditions of use.</span></div>
+                <div class="review-items">${cartLines().map((l) => `<div class="ri"><img src="${l.product.images[0]}" alt=""><div style="flex:1"><b>${esc(l.product.title)}</b><div class="muted" style="font-size:13px">Qty: ${l.qty}</div></div><b>${money(l.product.price * l.qty)}</b></div>`).join("")}</div>
+                <div style="display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-lg place">Place your order</button><span class="muted" style="font-size:12px">Order total: <b style="color:#b12704">${money(pr.total)}</b>. This is a demo store, so no payment is taken.</span></div>
               </div>
             </section>
           </div>
@@ -148,7 +147,6 @@
               <tr><td>Estimated HST (13%):</td><td>${money(pr.tax)}</td></tr>
               <tr class="total"><td>Order total:</td><td>${money(pr.total)}</td></tr>
             </table>
-            <div class="secure" style="margin-top:14px">${SP.ICONS.lock} Your information is encrypted</div>
           </aside>
         </div>`;
 

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Your Account – SugarPlush.ca</title>
+    <title>Your account – SugarPlush</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧸</text></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -25,39 +25,40 @@
     const active = getOrders().filter((o) => timeline(o).status === "ofd");
     const a = u && u.address;
     $("#account-root").innerHTML = `
-        <h1 style="font-size:28px;font-weight:500">Your Account</h1>
-        ${u ? `<div class="card card-pad" style="display:flex;gap:16px;align-items:center;margin-bottom:20px">
+        <h1 style="font-size:28px;font-weight:600">Your account</h1>
+        ${u ? `<div class="card card-pad" style="display:flex;gap:16px;align-items:center;margin-bottom:20px;flex-wrap:wrap">
                 <img src="${AVATAR}" alt="" style="width:64px;height:64px;border-radius:50%;border:3px solid #ff69b4;object-fit:cover">
                 <div style="flex:1"><b style="font-size:18px">${esc(u.name)}</b><div class="muted">${esc(u.email)}</div></div>
                 <button class="btn btn-secondary" id="signout">Sign out</button></div>`
-             : `<div class="alert alert-info">👋 <div><a href="signin.html?redirect=account.html">Sign in</a> to see your saved address and payment options.</div></div>`}
-        ${active.length ? `<div class="alert alert-ok"><span class="ofd-dot"></span><div><b>${active.length} package${active.length > 1 ? "s are" : " is"} out for delivery.</b> <a href="delivery.html?id=${encodeURIComponent(active[0].id)}">Track now ›</a></div></div>` : ""}
+             : `<div class="alert alert-info">👋 <div><a href="signin.html?redirect=account.html">Sign in</a> to see your saved address and card.</div></div>`}
+        ${active.length ? `<a class="ofd-banner" style="margin:0 0 20px" href="delivery.html?id=${encodeURIComponent(active[0].id)}"><span class="ofd-dot"></span><div><b>${active.length} order${active.length > 1 ? "s are" : " is"} out for delivery</b></div><span class="btn btn-primary">Track now</span></a>` : ""}
         <div class="account-grid">
-            <a class="card account-tile" href="orders.html"><span class="at-ico">📦</span><div><h3>Your Orders</h3><p>Track, return, or buy things again</p></div></a>
-            <a class="card account-tile" href="delivery.html"><span class="at-ico">🚚</span><div><h3>Track a package</h3><p>Live map, driver and delivery window</p></div></a>
-            <a class="card account-tile" href="${u ? "#addresses" : "signin.html?redirect=account.html"}"><span class="at-ico">🔐</span><div><h3>Login &amp; security</h3><p>Edit name, email and mobile number</p></div></a>
-            <a class="card account-tile" href="#addresses"><span class="at-ico">📍</span><div><h3>Your Addresses</h3><p>Edit addresses for orders and gifts</p></div></a>
-            <a class="card account-tile" href="#payments"><span class="at-ico">💳</span><div><h3>Payment options</h3><p>Edit or add payment methods</p></div></a>
-            <a class="card account-tile" href="cart.html"><span class="at-ico">🛒</span><div><h3>Your Cart</h3><p>Review items and saved for later</p></div></a>
+            <a class="card account-tile" href="orders.html"><span class="at-ico">📦</span><div><h3>Your orders</h3><p>See every order and buy items again</p></div></a>
+            <a class="card account-tile" href="delivery.html"><span class="at-ico">🚚</span><div><h3>Track an order</h3><p>Map, driver and delivery window</p></div></a>
+            <a class="card account-tile" href="cart.html"><span class="at-ico">🛒</span><div><h3>Your cart</h3><p>Items in your cart and saved for later</p></div></a>
         </div>
 
         <div class="account-grid" style="grid-template-columns:1fr 1fr;margin-top:24px">
-            <section class="card card-pad" id="addresses"><h2>Default address</h2>
-                ${a ? `<div class="addr"><b>${esc(a.name)}</b><br>${esc(a.street)}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.zip)}<br>Canada${a.phone ? `<br>📞 ${esc(a.phone)}` : ""}</div>` : `<p class="muted">No saved address yet. It will be saved the first time you check out while signed in.</p>`}
+            <section class="card card-pad" id="addresses"><h2>Delivery address</h2>
+                ${a ? `<div class="addr"><b>${esc(a.name)}</b><br>${esc(a.street)}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.zip)}<br>Canada${a.phone ? `<br>📞 ${esc(a.phone)}` : ""}</div>` : `<p class="muted">No saved address yet.</p>`}
+                <p class="muted" style="font-size:13px;margin-bottom:0">Change it at checkout with "Change address". The new address is saved here.</p>
             </section>
-            <section class="card card-pad" id="payments"><h2>Payment method</h2>
-                ${u && u.card ? `<span class="pay-chip"><span class="card-brand">${esc(u.card.brand)}</span> ending in ${esc(u.card.last4)}</span><div class="muted" style="font-size:13px;margin-top:6px">Expires ${esc(u.card.exp || "")}</div>` : `<p class="muted">No saved card. You can add one at checkout.</p>`}
+            <section class="card card-pad" id="payments"><h2>Saved card</h2>
+                ${u && u.card ? `<span class="pay-chip"><span class="card-brand">${esc(u.card.brand)}</span> ending in ${esc(u.card.last4)}</span><div class="muted" style="font-size:13px;margin-top:6px">Expires ${esc(u.card.exp || "")}</div>` : `<p class="muted">No saved card yet.</p>`}
+                <p class="muted" style="font-size:13px;margin-bottom:0">Pick "Use a different card" at checkout to replace it.</p>
             </section>
         </div>
 
         <section class="card card-pad" id="help" style="margin-top:24px">
-            <h2>Help &amp; customer service</h2>
-            <div class="help-list">
-                <a href="delivery.html">Where's my order? <span>›</span></a>
-                <a href="orders.html?tab=delivered">Returns &amp; refunds <span>›</span></a>
-                <a href="index.html#about">Shipping rates &amp; delivery options <span>›</span></a>
-                <a href="mailto:support@sugarplush.ca">Email us at support@sugarplush.ca <span>›</span></a>
-            </div>
+            <h2>Delivery info</h2>
+            <dl class="kv">
+                <dt>Same-day</dt><dd>$7.99, Toronto only. Offered at checkout until 6:30 PM.</dd>
+                <dt>Next-day</dt><dd>Free on orders over $${SP.FREE_SHIP_MIN}, otherwise $5.99.</dd>
+                <dt>Standard</dt><dd>Free, arrives in 4 days.</dd>
+                <dt>Time windows</dt><dd>${SP.WINDOWS.map((w) => w.label).join(", ")}.</dd>
+                <dt>Tax</dt><dd>13% HST is added at checkout.</dd>
+                <dt>Tracking</dt><dd>Open any order from <a href="orders.html">Your orders</a> to see its status and map.</dd>
+            </dl>
         </section>`;
     const so = $("#signout"); if (so) so.onclick = SP.signOut;
 })();
