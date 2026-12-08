@@ -27,7 +27,3 @@ Shared code lives in `app.js` (catalog, cart, demo auth, orders, header and foot
 Three sample orders are always shown, with dates generated relative to the current time: one **out for delivery**, one **arriving tomorrow** and one **delivered**. Orders you place with same-day delivery go straight to "out for delivery".
 
 Only a card's brand and last four digits are kept, in your browser. No real payment is processed.
-
-## Legacy files
-
-The PHP files (`database.php`, `signin.php`, `process_payment.php`, etc.) are from the original MySQL version and are no longer used by the front end. The DB Maintenance pages have been removed.
